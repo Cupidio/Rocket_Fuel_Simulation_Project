@@ -1,6 +1,5 @@
 public class Nozzle {
-
-    // currently not needed but will be for Prelim interface
+    
     public double stateOne;
     public double stateTwo;
     public double stateThree;
@@ -13,38 +12,49 @@ public class Nozzle {
     private double exitArea;
     private double nozzleLength;
 
-    public Nozzle() {
+    public Nozzle(double entranceArea, double throatArea, double exitArea) {
+        setEntranceArea(entranceArea);
+        setThroatArea(throatArea);
+        setExitArea(exitArea);
     }
 
-    public double getEntranceArea() {
-        return entranceArea;
+    public double getEntranceArea() { 
+        return entranceArea; 
+    }
+    public void setEntranceArea(double entranceArea) { 
+        if (entranceArea <= 0) {
+            throw new IllegalArgumentException("Entrance area must be positive");
+        }
+        this.entranceArea = entranceArea; 
     }
 
-    public void setEntranceArea(double entranceArea) {
-        this.entranceArea = entranceArea;
+    public double getThroatArea() { 
+        return throatArea; 
+    }
+    public void setThroatArea(double throatArea) { 
+        if (throatArea <= 0) {
+            throw new IllegalArgumentException("Throat area must be positive");
+        }
+        this.throatArea = throatArea; 
     }
 
-    public double getThroatArea() {
-        return throatArea;
+    public double getExitArea() { 
+        return exitArea; 
+    }
+    public void setExitArea(double exitArea) { 
+        if (exitArea <= 0) {
+            throw new IllegalArgumentException("Exit area must be positive");
+        }
+        this.exitArea = exitArea; 
     }
 
-    public void setThroatArea(double throatArea) {
-        this.throatArea = throatArea;
+    public double getNozzleLength() { 
+        return nozzleLength; 
     }
-
-    public double getExitArea() {
-        return exitArea;
-    }
-
-    public void setExitArea(double exitArea) {
-        this.exitArea = exitArea;
-    }
-
-    public double getNozzleLength() {
-        return nozzleLength;
-    }
-
-    public void setNozzleLength(double nozzleLength) {
-        this.nozzleLength = nozzleLength;
+    public void setNozzleLength(double nozzleLength) { 
+        if (nozzleLength <= 0) {
+            throw new IllegalArgumentException("Nozzle length must be positive");
+        }
+        this.nozzleLength = nozzleLength; 
     }
 }

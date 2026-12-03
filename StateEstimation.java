@@ -1,3 +1,5 @@
+import java.util.Objects;
+
 public class StateEstimation {
 
     // init
@@ -43,18 +45,33 @@ public class StateEstimation {
         // flow states
         FlowState combustor = solver.computeIsentropicFlow("Combustor", 0.0);
         FlowState entrance = solver.computeIsentropicFlow("Entrance", entranceMach);
-        FlowState throat = solver.computeIsentropicFlow("Throat", throatMach);
-        FlowState exit = solver.computeIsentropicFlow("Exit", exitMach);
+        FlowState throat = solver.computeIsentropicFlow("Throat", 1.0); // Choked
 
-        // This is incorrect as there are no shock relations added yet
-        FlowState exhaust = new FlowState(
-                "Exhaust (Plume)",
-                AMBIENT_PRESSURE,
-                exit.getTemperature(),
-                exit.getMachNumber(),
-                exit.getVelocity());
+        if (regime == NozzleRegime.SHOCK_IN_NOZZLE) {
+            // Subsonic exit at ambient pressure fixes the exit Mach and the post-shock
+            // total pressure
+            double exitMach = solver.solveShockInNozzleExitMach(ambientPressure, throatArea, exitArea);
+            double exitTotalPressure = ambientPressure * solver.stagnationPressureRatio(exitMach);
 
-        // may not be needed for this section will depend on how PreLim is created
+            // The total pressure lost tells us the shock strength, which tells us where it
+            // sits
+            this.shockUpstreamMach = solver.solveMachFromTotalPressureRatio(
+                    exitTotalPressure / solver.getChamberPressure());
+            this.shockArea = solver.areaRatioFromMach(shockUpstreamMach) * throatArea;
+
+            FlowState preShock = solver.computeIsentropicFlow("Pre-Shock", shockUpstreamMach);
+            FlowState postShock = solver.computeNormalShock("Post-Shock", preShock);
+            this.exitState = solver.computeIsentropicFlow("Exit (subsonic)", exitMach, exitTotalPressure);
+
+            this.flowStates = new FlowState[] { combustor, entrance, throat, preShock, postShock, exitState };
+            this.stageAreas = new double[] { entranceArea, entranceArea, throatArea, shockArea, shockArea, exitArea };
+        } else {
+            // Shock-free inside; any mismatch with ambient is resolved outside nozzle
+            this.exitState = solver.computeIsentropicFlow("Exit", designExitMach);
+            this.flowStates = new FlowState[] { combustor, entrance, throat, exitState };
+            this.stageAreas = new double[] { entranceArea, entranceArea, throatArea, exitArea };
+        }
+
         simNozzle.stateOne = combustor.getPressure();
         simNozzle.stateTwo = entrance.getPressure();
         simNozzle.stateThree = throat.getPressure();
@@ -97,17 +114,104 @@ public class StateEstimation {
 
         // Print the Report
         System.out.println("=== FINAL ENGINE PERFORMANCE METRICS ===");
-        System.out.printf("Mass Flow Rate: %.2f kg/s\n", massFlowRate);
-        System.out.printf("Total Thrust:   %,.0f N (%.2f kN)\n", totalThrust, totalThrust / 1000.0);
-        System.out.printf("Specific Impulse:%,.1f s\n", isp);
-
-        if (optimalAlt > 11000) {
-            System.out.printf("Optimal Alt:    > 11,000 m (Pe = %,.0f Pa)\n", exitPressure);
-        } else {
-            System.out.printf("Optimal Alt:    %,.0f meters\n", optimalAlt);
-        }
+        System.out.printf("Mass Flow Rate:   %.2f kg/s\n", performanceData.getMassFlowRate());
+        System.out.printf("Total Thrust:     %,.0f N (%.2f kN)\n", totalThrust, totalThrust / 1000.0);
+        System.out.printf("Specific Impulse: %,.1f s\n", performanceData.getIsp());
+        System.out.printf("Optimal Alt:      %s\n", getOptimalAltitudeText());
     }
 
-    // TODO Add shock relations
+    // Getters
+    public FlowState[] getFlowStates() {
+        return flowStates;
+    }
 
+    public FlowState getExitState() {
+        return exitState;
+    }
+
+    public ThrustData[] getStageThrustData() {
+        return stageThrustData;
+    }
+
+    public ThrustData getPerformanceData() {
+        return performanceData;
+    }
+
+    public NozzleRegime getRegime() {
+        return regime;
+    }
+
+    public String getRegimeDescription() {
+        return regime.getDescription();
+    }
+
+    public double getChamberPressure() {
+        return solver.getChamberPressure();
+    }
+
+    public double getChamberTemp() {
+        return solver.getChamberTemp();
+    }
+
+    public double getCharacteristicVelocity() {
+        return solver.getCharacteristicVelocity();
+    }
+
+    public double getAmbientPressure() {
+        return ambientPressure;
+    }
+
+    public double getContractionRatio() {
+        return contractionRatio;
+    }
+
+    public double getExpansionRatio() {
+        return expansionRatio;
+    }
+
+    public double getEntranceMach() {
+        return entranceMach;
+    }
+
+    public double getDesignExitMach() {
+        return designExitMach;
+    }
+
+    public double getDesignExitPressure() {
+        return designExitPressure;
+    }
+
+    public double getExitShockPressure() {
+        return exitShockPressure;
+    }
+
+    public double getShockUpstreamMach() {
+        return shockUpstreamMach;
+    }
+
+    public double getShockArea() {
+        return shockArea;
+    }
+
+    public double getKn() {
+        return kn;
+    }
+
+    public double getOptimalAltitude() {
+        return optimalAltitude;
+    }
+
+    public boolean hasNormalShock() {
+        return regime == NozzleRegime.SHOCK_IN_NOZZLE;
+    }
+
+    public String getOptimalAltitudeText() {
+        if (Double.isNaN(optimalAltitude)) {
+            return "Below sea level";
+        }
+        if (Double.isInfinite(optimalAltitude)) {
+            return "Above 11,000 m";
+        }
+        return String.format("%,.0f m", optimalAltitude);
+    }
 }

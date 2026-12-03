@@ -1,6 +1,8 @@
+
 import java.util.Objects;
 
-public class StateEstimation {
+//C: Renamed the class to match with the file name
+public class stateEstimation_test {
 
     // init
     private Propellant simPropellant;
@@ -20,7 +22,7 @@ public class StateEstimation {
     private NozzleRegime regime;
     private double shockUpstreamMach = Double.NaN; // NaN unless regime is SHOCK_IN_NOZZLE
     private double shockArea = Double.NaN;
-    private double kn = Double.NaN;                // NaN unless built from a Propellant
+    private double kn = Double.NaN; // NaN unless built from a Propellant
     private double optimalAltitude;
     private FlowState exitState;
     private FlowState[] flowStates;
@@ -28,7 +30,7 @@ public class StateEstimation {
 
     // use when chamber pressure given (testing the nozzle on its own)
     // not needed anymore
-    public StateEstimation(double gamma, double gasConstant, double chamberPressure,
+    public stateEstimation_test(double gamma, double gasConstant, double chamberPressure,
             double chamberTemp, double ambientPressure,
             double entranceArea, double throatArea, double exitArea) {
         // The area-Mach solver needs A/A* > 1 on both sides of the throat
@@ -52,20 +54,21 @@ public class StateEstimation {
         this.simNozzle.setThroatArea(throatArea);
         this.simNozzle.setExitArea(exitArea);
 
-        //calcFinal() needs state from calcPrelim().
+        // calcFinal() needs state from calcPrelim().
         calcPrelim();
         calcFinal();
     }
 
-    // Chamber pressure solved from the propellant. Its area is the burning surface A_b
-    public StateEstimation(Propellant propellant, double ambientPressure,
-        double entranceArea, double throatArea, double exitArea) 
-    {
+    // Chamber pressure solved from the propellant. Its area is the burning surface
+    // A_b
+    public stateEstimation_test(Propellant propellant, double ambientPressure,
+            double entranceArea, double throatArea, double exitArea) {
         this(Objects.requireNonNull(propellant, "Propellant must not be null").getSpecificHeatRatio(),
-                propellant.getGasConstant(), chamberPressureForSolver(propellant, throatArea), propellant.getFlameTemperature(),
+                propellant.getGasConstant(), chamberPressureForSolver(propellant, throatArea),
+                propellant.getFlameTemperature(),
                 ambientPressure, entranceArea, throatArea, exitArea);
         this.simPropellant = propellant;
-        this.kn = propellant.getPropellantArea()/throatArea;
+        this.kn = propellant.getPropellantArea() / throatArea;
     }
 
     private static double chamberPressureForSolver(Propellant p, double throatArea) {
@@ -91,11 +94,13 @@ public class StateEstimation {
         FlowState throat = solver.computeIsentropicFlow("Throat", 1.0); // Choked
 
         if (regime == NozzleRegime.SHOCK_IN_NOZZLE) {
-            // Subsonic exit at ambient pressure fixes the exit Mach and the post-shock total pressure
+            // Subsonic exit at ambient pressure fixes the exit Mach and the post-shock
+            // total pressure
             double exitMach = solver.solveShockInNozzleExitMach(ambientPressure, throatArea, simNozzle.getExitArea());
             double exitTotalPressure = ambientPressure * solver.stagnationPressureRatio(exitMach);
 
-            // The total pressure lost tells us the shock strength, which tells us where it sits
+            // The total pressure lost tells us the shock strength, which tells us where it
+            // sits
             this.shockUpstreamMach = solver.solveMachFromTotalPressureRatio(
                     exitTotalPressure / solver.getChamberPressure());
             this.shockArea = solver.areaRatioFromMach(shockUpstreamMach) * throatArea;
@@ -125,7 +130,8 @@ public class StateEstimation {
         this.optimalAltitude = StandardAtmosphere.altitudeForPressure(designExitPressure);
     }
 
-    // this prob isnt needed anymore, just needed it to look at the outcomeswithout a GUI
+    // this prob isnt needed anymore, just needed it to look at the outcomeswithout
+    // a GUI
     public void printReport() {
         System.out.println("=== COMBUSTION CHAMBER ===");
         if (simPropellant.getName() != null) {
@@ -172,25 +178,31 @@ public class StateEstimation {
         }
     }
 
-    public FlowState[] getFlowStates() { 
-        return flowStates; 
+    public FlowState[] getFlowStates() {
+        return flowStates;
     }
-    public FlowState getExitState() { 
-        return exitState; 
+
+    public FlowState getExitState() {
+        return exitState;
     }
-    public ThrustData getPerformanceData() { 
-        return performanceData; 
+
+    public ThrustData getPerformanceData() {
+        return performanceData;
     }
-    public NozzleRegime getRegime() { 
-        return regime; 
+
+    public NozzleRegime getRegime() {
+        return regime;
     }
-    public double getChamberPressure() { 
-        return solver.getChamberPressure(); 
+
+    public double getChamberPressure() {
+        return solver.getChamberPressure();
     }
-    public double getShockArea() { 
-        return shockArea; 
+
+    public double getShockArea() {
+        return shockArea;
     }
-    public double getOptimalAltitude() { 
-        return optimalAltitude; 
+
+    public double getOptimalAltitude() {
+        return optimalAltitude;
     }
 }

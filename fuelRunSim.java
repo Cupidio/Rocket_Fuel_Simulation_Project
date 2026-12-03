@@ -37,15 +37,7 @@ public class fuelRunSim {// extends Application {
     // buttons and input fields for the user to interact with
     /*
      * public void start(javafx.stage.Stage primaryStage) {
-     * VBox vbox = new VBox(10);
      * 
-     * javafx.scene.Scene scene = new javafx.scene.Scene(vbox, 400, 300);
-     * 
-     * primaryStage.setScene(scene);
-     * 
-     * primaryStage.setTitle("Drone Run Simulation");
-     * 
-     * primaryStage.show();
      * }
      */
 
@@ -110,8 +102,8 @@ public class fuelRunSim {// extends Application {
     // C: Supposed to start the simulation by asking the user to input the prelim
     // values so the optimal states can be calculated
     public void startSim(Scanner scan) {
-        System.out.print("Enter Simulation ID (integer): ");
-        int id = Integer.parseInt(scan.nextLine());
+        // C: Method where the ID is automactically created
+        int id = db.createNextSimId();
 
         System.out.print("Enter Nozzle Entrance Area (m^2, e.g., 0.15): ");
         double entranceArea = Double.parseDouble(scan.nextLine());
@@ -122,13 +114,37 @@ public class fuelRunSim {// extends Application {
         System.out.print("Enter Nozzle Exit Area (m^2, e.g., 0.2115): ");
         double exitArea = Double.parseDouble(scan.nextLine());
 
-        StateEstimation calculator = new StateEstimation();
-        // C: Function has not been made yet
-        // Prelim result = calculator.runSimGetResult(id, entranceArea, throatArea,
-        // exitArea);
+        startPrelim(id, scan, entranceArea, throatArea, exitArea);
 
-        // db.addPrelim(result);
+        startFinal(id, scan, entranceArea, throatArea, exitArea);
+
         System.out.println("\nSimulation completed successfully and added to the database!");
+    }
+
+    // C: Functions created for the integration/ running simulation method
+    public void startPrelim(int id, Scanner scan, double entranceArea, double throatArea, double exitArea) {
+
+        // C: Calculates the prelim states and adds to the database/file
+        Prelim result = StateEstimation.prelimCalc(id, entranceArea, throatArea, exitArea);
+
+        db.addPrelim(result);
+        System.out.println("\nPrelim completed successfully and added to database!");
+    }
+
+    public void startFinal(int id, Scanner scan, double entranceArea, double throatArea, double exitArea) {
+        System.out.print("Enter Ambient Pressure: ");
+        double ambPressure = Double.parseDouble(scan.nextLine());
+
+        Nozzle nozzle = new Nozzle();
+        nozzle.setEntranceArea(entranceArea);
+        nozzle.setThroatArea(throatArea);
+        nozzle.setExitArea(exitArea);
+
+        Propellant propellant = new Propellant();
+        Final finalResult = StateEstimation.finalCalc(id, propellant, nozzle, ambPressure);
+
+        db.addFinal(finalResult);
+        System.out.println("\nFinal completed successfully and added to database!");
     }
 
     public void displaySimResults() {
@@ -192,7 +208,7 @@ public class fuelRunSim {// extends Application {
                 }
 
                 String[] parts = line.split(",");
-                if (parts.length < 6) {
+                if (parts.length < 7) {
                     continue;
                 }
 

@@ -10,13 +10,31 @@ public class ThermodynamicSolver {
 
     public ThermodynamicSolver(double specificHeatRatio, double gasConstant, double chamberPressure,
             double chamberTemp) {
+        if (!(specificHeatRatio > 1.0) || !(gasConstant > 0) || !(chamberPressure > 0) || !(chamberTemp > 0)) {
+            throw new IllegalArgumentException(
+                    "Need gamma > 1 and positive R, chamber pressure and chamber temperature");
+        }
         this.specificHeatRatio = specificHeatRatio;
         this.gasConstant = gasConstant;
         this.chamberPressure = chamberPressure;
         this.chamberTemp = chamberTemp;
     }
 
-    public FlowState computeIsentropicFlow(String stageName, double machNumber) {
+    public double getChamberPressure() {
+        return chamberPressure;
+    }
+
+    public double getChamberTemp() {
+        return chamberTemp;
+    }
+
+    // Isentropic relations
+
+    public double stagnationTemperatureRatio(double machNumber) {
+        return 1.0 + ((specificHeatRatio - 1.0) / 2.0) * machNumber * machNumber;
+    }
+
+    public double stagnationPressureRatio(double machNumber) {
         double gamma = specificHeatRatio;
         return Math.pow(stagnationTemperatureRatio(machNumber), gamma / (gamma - 1.0));
     }
@@ -42,52 +60,68 @@ public class ThermodynamicSolver {
     }
 
     public double solveMachFromAreaRatio(double areaRatio, boolean isSupersonic) {
-        double gamma = this.specificHeatRatio;
-
-        // Bounds based on flow regime
-        double low = isSupersonic ? 1.00001 : 0.00001;
-        double high = isSupersonic ? 15.0 : 0.99999;
-        double tolerance = 1e-6;
-        double midMach = 0;
+        if (areaRatio < 1.0) {
+            throw new IllegalArgumentException("Area ratio A/A* must be >= 1, got " + areaRatio);
+        }
+        double low = isSupersonic ? 1.0 : 1e-9;
+        double high = isSupersonic ? MAX_SUPERSONIC_MACH : 1.0;
 
         // using bisection method cause area-Mach have no closed form answer
         double midMach = 1.0;
         for (int i = 0; i < 200 && high - low > 1e-12; i++) {
             midMach = (low + high) / 2.0;
-
-            // Area-Mach equations
-            // Technically I can take the gammaFactor and exponent out of the for loop as
-            // these values
-            // dont change for an isentropic flow, but I think im going to keep it as gamma
-            // isnt constant
-            // in the CFD
-            double gammaFactor = 2.0 / (gamma + 1.0);
-            double tempRatio = 1.0 + ((gamma - 1.0) / 2.0) * Math.pow(midMach, 2);
-            double exponent = (gamma + 1.0) / (2.0 * (gamma - 1.0));
-            double calculatedRatio = (1.0 / midMach) * Math.pow(gammaFactor * tempRatio, exponent);
-
-            if (Math.abs(calculatedRatio - areaRatio) < tolerance) {
-                break;
-            }
-
-            // change bounds based on flow behavior
-            if (isSupersonic) {
-                if (calculatedRatio < areaRatio)
-                    low = midMach;
-                else
-                    high = midMach;
-            } else {
-                // In subsonic flow, Area Ratio decreases as Mach increases toward 1.0
-                if (calculatedRatio > areaRatio)
-                    low = midMach;
-                else
-                    high = midMach;
-            }
+            boolean machTooLow = isSupersonic
+                    ? areaRatioFromMach(midMach) < areaRatio // supersonic: A/A* rises with M
+                    : areaRatioFromMach(midMach) > areaRatio; // subsonic: A/A* falls with M
+            if (machTooLow)
+                low = midMach;
+            else
+                high = midMach;
         }
         return midMach;
     }
 
-    public ThrustData calculateThrustState(double throatArea, double exitMach, double ambientPressure) {
+    // Normal shock relations
+
+    // Post-shock Mach number M2.
+    public double normalShockMach(double m1) {
+        double gamma = specificHeatRatio;
+        double m1Sq = m1 * m1;
+        return Math.sqrt(((gamma - 1.0) * m1Sq + 2.0) / (2.0 * gamma * m1Sq - (gamma - 1.0)));
+    }
+
+    // Static pressure ratio p2 / p1.
+    public double normalShockPressureRatio(double m1) {
+        double gamma = specificHeatRatio;
+        return 1.0 + (2.0 * gamma / (gamma + 1.0)) * (m1 * m1 - 1.0);
+    }
+
+    // Total pressure ratio P02 / P01 (the loss across the shock).
+    public double totalPressureRatio(double m1) {
+        double gamma = specificHeatRatio;
+        double m1Sq = m1 * m1;
+        double a = Math.pow(((gamma + 1.0) * m1Sq) / ((gamma - 1.0) * m1Sq + 2.0), gamma / (gamma - 1.0));
+        double b = Math.pow((gamma + 1.0) / (2.0 * gamma * m1Sq - (gamma - 1.0)), 1.0 / (gamma - 1.0));
+        return a * b;
+    }
+
+    // Finds the Mach thatmakes given P02/P01 (bisection; the ratio falls as M1
+    // rises).
+    public double solveMachFromTotalPressureRatio(double ratio) {
+        double low = 1.0;
+        double high = MAX_SUPERSONIC_MACH;
+        double mid = 1.0;
+        for (int i = 0; i < 200 && high - low > 1e-12; i++) {
+            mid = (low + high) / 2.0;
+            if (totalPressureRatio(mid) > ratio)
+                low = mid;
+            else
+                high = mid;
+        }
+        return mid;
+    }
+
+    public FlowState computeNormalShock(String stageName, FlowState preShockState) {
         double gamma = specificHeatRatio;
         double m1 = preShockState.getMachNumber();
         double m2 = normalShockMach(m1);

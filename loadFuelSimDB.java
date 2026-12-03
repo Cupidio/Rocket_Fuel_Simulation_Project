@@ -43,4 +43,19 @@ public class loadFuelSimDB {
         return null;
     }
 
+    public int createNextSimId() {
+        int maxId = 0;
+        for (Prelim p : getPrelimStates()) {
+            if (p.getId() > maxId) {
+                maxId = p.getId();
+            }
+        }
+        for (Final f : getFinalStates()) {
+            if (f.getId() > maxId) {
+                maxId = f.getId();
+            }
+        }
+        return maxId + 1;
+    }
+
 }

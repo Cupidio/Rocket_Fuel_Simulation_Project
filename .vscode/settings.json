@@ -24,5 +24,5 @@
         "c:\\Windows\\javafx-sdk-27\\lib\\jfx.incubator.input.jar",
         "c:\\Windows\\javafx-sdk-27\\lib\\jfx.incubator.richtext.jar"
     ],
-    "java.project.explorer.showNonJavaResources": false
+    "java.project.explorer.showNonJavaResources": true
 }

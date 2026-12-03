@@ -16,15 +16,35 @@ public class Nozzle {
     public Nozzle() {
     }
 
-    public double getEntranceArea() { return entranceArea; }
-    public void setEntranceArea(double entranceArea) { this.entranceArea = entranceArea; }
+    public double getEntranceArea() {
+        return entranceArea;
+    }
 
-    public double getThroatArea() { return throatArea; }
-    public void setThroatArea(double throatArea) { this.throatArea = throatArea; }
+    public void setEntranceArea(double entranceArea) {
+        this.entranceArea = entranceArea;
+    }
 
-    public double getExitArea() { return exitArea; }
-    public void setExitArea(double exitArea) { this.exitArea = exitArea; }
+    public double getThroatArea() {
+        return throatArea;
+    }
 
-    public double getNozzleLength() { return nozzleLength; }
-    public void setNozzleLength(double nozzleLength) { this.nozzleLength = nozzleLength; }
+    public void setThroatArea(double throatArea) {
+        this.throatArea = throatArea;
+    }
+
+    public double getExitArea() {
+        return exitArea;
+    }
+
+    public void setExitArea(double exitArea) {
+        this.exitArea = exitArea;
+    }
+
+    public double getNozzleLength() {
+        return nozzleLength;
+    }
+
+    public void setNozzleLength(double nozzleLength) {
+        this.nozzleLength = nozzleLength;
+    }
 }

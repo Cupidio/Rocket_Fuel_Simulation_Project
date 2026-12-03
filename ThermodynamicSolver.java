@@ -6,16 +6,14 @@ public class ThermodynamicSolver {
     private double chamberPressure;
 
     public ThermodynamicSolver(double specificHeatRatio, double gasConstant, double chamberPressure,
-            double chamberTemp) 
-    {
+            double chamberTemp) {
         this.specificHeatRatio = specificHeatRatio;
         this.gasConstant = gasConstant;
         this.chamberPressure = chamberPressure;
         this.chamberTemp = chamberTemp;
     }
 
-    public FlowState computeIsentropicFlow(String stageName, double machNumber) 
-    {
+    public FlowState computeIsentropicFlow(String stageName, double machNumber) {
         double gamma = specificHeatRatio;
 
         if (machNumber == 0.0) {
@@ -31,8 +29,7 @@ public class ThermodynamicSolver {
         return new FlowState(stageName, pressure, temp, machNumber, velocity);
     }
 
-    public double solveMachFromAreaRatio(double areaRatio, boolean isSupersonic) 
-    {
+    public double solveMachFromAreaRatio(double areaRatio, boolean isSupersonic) {
         double gamma = this.specificHeatRatio;
 
         // Bounds based on flow regime
@@ -46,19 +43,21 @@ public class ThermodynamicSolver {
             midMach = (low + high) / 2.0;
 
             // Area-Mach equations
-            //Technically I can take the gammaFactor and exponent out of the for loop as these values
-            //dont change for an isentropic flow, but I think im going to keep it as gamma isnt constant
+            // Technically I can take the gammaFactor and exponent out of the for loop as
+            // these values
+            // dont change for an isentropic flow, but I think im going to keep it as gamma
+            // isnt constant
             // in the CFD
             double gammaFactor = 2.0 / (gamma + 1.0);
             double tempRatio = 1.0 + ((gamma - 1.0) / 2.0) * Math.pow(midMach, 2);
             double exponent = (gamma + 1.0) / (2.0 * (gamma - 1.0));
-            double calculatedRatio = (1.0 / midMach) * Math.pow( gammaFactor* tempRatio, exponent);
+            double calculatedRatio = (1.0 / midMach) * Math.pow(gammaFactor * tempRatio, exponent);
 
             if (Math.abs(calculatedRatio - areaRatio) < tolerance) {
                 break;
             }
 
-            // change bounds based on flow behavior 
+            // change bounds based on flow behavior
             if (isSupersonic) {
                 if (calculatedRatio < areaRatio)
                     low = midMach;
@@ -75,8 +74,7 @@ public class ThermodynamicSolver {
         return midMach;
     }
 
-    public ThrustData calculateThrustState(double throatArea, double exitMach, double ambientPressure) 
-    {
+    public ThrustData calculateThrustState(double throatArea, double exitMach, double ambientPressure) {
         double gamma = specificHeatRatio;
 
         // cal mass flow

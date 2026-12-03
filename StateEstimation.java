@@ -8,7 +8,7 @@ public class StateEstimation {
 
     // Constants
     // Sea level stuff this will be replaced with an atmo model (maybe)
-    private double AMBIENT_PRESSURE = 101325.0; 
+    private double AMBIENT_PRESSURE = 101325.0;
     private double G0 = 9.80665;
 
     public StateEstimation() {
@@ -25,12 +25,12 @@ public class StateEstimation {
         simulation.calcFinal();
     }
 
-    public void calcPrelim()
-    {
-        // nozzle values that give us Mach 3 at the exit (just to test the code is right)
+    public void calcPrelim() {
+        // nozzle values that give us Mach 3 at the exit (just to test the code is
+        // right)
         simNozzle.setEntranceArea(0.15); // m^2
         simNozzle.setThroatArea(0.05); // m^2
-        simNozzle.setExitArea(0.2115); // m^2 
+        simNozzle.setExitArea(0.2115); // m^2
 
         double contractionRatio = simNozzle.getEntranceArea() / simNozzle.getThroatArea();
         double expansionRatio = simNozzle.getExitArea() / simNozzle.getThroatArea();
@@ -60,7 +60,7 @@ public class StateEstimation {
         simNozzle.stateThree = throat.getPressure();
         simNozzle.stateFour = exit.getPressure();
         simNozzle.stateFive = exhaust.getPressure();
-        
+
         // Broken need to fix this
         // simCombustor.stateOne = combustor.getPressure();
 
@@ -77,8 +77,7 @@ public class StateEstimation {
         exhaust.printState();
     }
 
-    public void calcFinal() 
-    {
+    public void calcFinal() {
         // TO-DO change this to accept calculated exit mach
         double exitMach = 3.0; // Design expansion ratio
 
@@ -88,7 +87,6 @@ public class StateEstimation {
         double massFlowRate = performance.getMassFlowRate();
         double exitPressure = performance.getExitPressure();
 
- 
         double isp = totalThrust / (massFlowRate * G0);
 
         // Calculate Optimal Altitude (rudimentary model this will be changed)

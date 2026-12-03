@@ -124,9 +124,10 @@ public class fuelRunSim {// extends Application {
 
         StateEstimation calculator = new StateEstimation();
         // C: Function has not been made yet
-        Prelim result = calculator.runSimGetResult(id, entranceArea, throatArea, exitArea);
+        // Prelim result = calculator.runSimGetResult(id, entranceArea, throatArea,
+        // exitArea);
 
-        db.addPrelim(result);
+        // db.addPrelim(result);
         System.out.println("\nSimulation completed successfully and added to the database!");
     }
 
@@ -137,11 +138,20 @@ public class fuelRunSim {// extends Application {
             return;
         }
 
+        System.out.println("\n--- PRELIM ---");
         for (Prelim p : db.getPrelimStates()) {
             System.out.printf(
                     "ID: %d | State 1: %.2f | State 2: %.2f | State 3: %.2f | State 4: %.2f | State 5: %.2f \n",
                     p.getId(), p.getStateOne(), p.getStateTwo(), p.getStateThree(), p.getStateFour(), p.getStateFive());
         }
+
+        System.out.println("\n--- FINAL ---");
+        for (Final f : db.getFinalStates()) {
+            System.out.printf(
+                    "ID: %d | State 1: %.2f | State 2: %.2f | State 3: %.2f | State 4: %.2f | State 5: %.2f \n",
+                    f.getId(), f.getStateOne(), f.getStateTwo(), f.getStateThree(), f.getStateFour(), f.getStateFive());
+        }
+
         System.out.println();
     }
 
@@ -155,6 +165,10 @@ public class fuelRunSim {// extends Application {
             for (Prelim p : db.getPrelimStates()) {
                 writer.println(p.getId() + "," + p.getStateOne() + "," + p.getStateTwo() + "," + p.getStateThree() + ","
                         + p.getStateFour() + p.getStateFive());
+            }
+            for (Final f : db.getFinalStates()) {
+                writer.println(f.getId() + "," + f.getStateOne() + "," + f.getStateTwo() + "," + f.getStateThree() + ","
+                        + f.getStateFour() + f.getStateFive());
             }
             writer.close();
             System.out.println("Database saved to file!");
@@ -183,15 +197,20 @@ public class fuelRunSim {// extends Application {
                 }
 
                 int id = Integer.parseInt(parts[0].trim());
-                double stateOne = Double.parseDouble(parts[1].trim());
-                double stateTwo = Double.parseDouble(parts[2].trim());
-                double stateThree = Double.parseDouble(parts[3].trim());
-                double stateFour = Double.parseDouble(parts[4].trim());
-                double stateFive = Double.parseDouble(parts[5].trim());
+                String type = parts[1].trim();
+                double stateOne = Double.parseDouble(parts[2].trim());
+                double stateTwo = Double.parseDouble(parts[3].trim());
+                double stateThree = Double.parseDouble(parts[4].trim());
+                double stateFour = Double.parseDouble(parts[5].trim());
+                double stateFive = Double.parseDouble(parts[6].trim());
 
-                Prelim prelim = new Prelim(id, stateOne, stateTwo, stateThree, stateFour, stateFive);
-                db.addPrelim(prelim);
-
+                if (type.equalsIgnoreCase("Prelim")) {
+                    Prelim prelim = new Prelim(id, stateOne, stateTwo, stateThree, stateFour, stateFive);
+                    db.addPrelim(prelim);
+                } else if (type.equalsIgnoreCase("Final")) {
+                    Final fin = new Final(id, stateOne, stateTwo, stateThree, stateFour, stateFive);
+                    db.addFinal(fin);
+                }
             }
 
             fileHandle.close();

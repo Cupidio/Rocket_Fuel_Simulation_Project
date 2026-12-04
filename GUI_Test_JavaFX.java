@@ -1,6 +1,10 @@
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Scanner;
 import java.util.Set;
 import javafx.application.Application;
@@ -41,7 +45,8 @@ public class GUI_Test_JavaFX extends Application {
         this.rootLayout = new BorderPane();
         this.rootLayout.setStyle("-fx-background-color: lightblue; -fx-padding: 20;");
 
-        Scene scene = new Scene(rootLayout, 400, 300);
+        // C: Bigger window so the nozzle and propellant fields fit
+        Scene scene = new Scene(rootLayout, 750, 650);
         primaryStage.setScene(scene);
         primaryStage.setTitle("Solid Fuel Combustion Simulation");
 
@@ -76,53 +81,84 @@ public class GUI_Test_JavaFX extends Application {
     // C: Menu option 1: Start Simulation
     private void startSim() {
 
-        // C: Got examples of the values
         Label heading = new Label("Enter Simulation Parameters");
         heading.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
 
-        TextField entranceField = new TextField();
-        entranceField.setPromptText("Nozzle Entrance Area (m^2, e.g., 0.15)");
+        // C: Nozzle and ambient conditions (example values work together as one set)
+        TextField entranceField = field("Nozzle Entrance Area (m^2, e.g., 0.15)");
+        TextField throatField = field("Nozzle Throat Area (m^2, e.g., 0.05)");
+        TextField exitField = field("Nozzle Exit Area (m^2, e.g., 0.2115)");
+        TextField ambientField = field("Ambient Pressure (Pa, e.g., 101325)");
 
-        TextField throatField = new TextField();
-        throatField.setPromptText("Nozzle Throat Area (m^2, e.g., 0.05)");
+        // C: Propellant properties (example values are KNSU)
+        TextField nameField = field("Propellant Name (e.g., KNSU)");
+        TextField burningAreaField = field("Burning Surface Area (m^2, e.g., 11.25)");
+        TextField densityField = field("Propellant Density (kg/m^3, e.g., 1841)");
+        TextField burnRateField = field("Burn Rate Coefficient a (m/s per Pa^n, e.g., 1.0069e-4)");
+        TextField exponentField = field("Pressure Exponent n (e.g., 0.319)");
+        TextField gammaField = field("Specific Heat Ratio gamma (e.g., 1.133)");
+        TextField flameTempField = field("Flame Temperature (K, e.g., 1720)");
+        TextField gasConstantField = field("Gas Constant R (J/(kg*K), e.g., 208.6)");
 
-        TextField exitField = new TextField();
-        exitField.setPromptText("Nozzle Exit Area (m^2, e.g., 0.2115)");
-
-        TextField ambientField = new TextField();
-        ambientField.setPromptText("Ambient Pressure (Pa, e.g., 101325.0)");
+        GridPane form = new GridPane();
+        form.setHgap(10);
+        form.setVgap(8);
+        addRow(form, 0, "Entrance Area", entranceField);
+        addRow(form, 1, "Throat Area", throatField);
+        addRow(form, 2, "Exit Area", exitField);
+        addRow(form, 3, "Ambient Pressure", ambientField);
+        addRow(form, 4, "Propellant Name", nameField);
+        addRow(form, 5, "Burning Area", burningAreaField);
+        addRow(form, 6, "Density", densityField);
+        addRow(form, 7, "Burn Rate Coeff. a", burnRateField);
+        addRow(form, 8, "Pressure Exponent n", exponentField);
+        addRow(form, 9, "Specific Heat Ratio", gammaField);
+        addRow(form, 10, "Flame Temperature", flameTempField);
+        addRow(form, 11, "Gas Constant R", gasConstantField);
 
         Button enterValueButton = new Button("Confirm Values");
         Button backButton = new Button("Return");
         Label statusLabel = new Label();
+        statusLabel.setWrapText(true);
 
         backButton.setOnAction(e -> showMenu());
 
         // C: To avoid the glitch when calculating, we used a try statement
         enterValueButton.setOnAction(e -> {
-            // C: Use functionality from data csv parsing
             try {
-                double entranceArea = Double.parseDouble(entranceField.getText().trim());
-                double throatArea = Double.parseDouble(throatField.getText().trim());
-                double exitArea = Double.parseDouble(exitField.getText().trim());
-                double ambPressure = Double.parseDouble(ambientField.getText().trim());
+                double entranceArea = readNumber(entranceField, "Entrance Area");
+                double throatArea = readNumber(throatField, "Throat Area");
+                double exitArea = readNumber(exitField, "Exit Area");
+                double ambPressure = readNumber(ambientField, "Ambient Pressure");
 
-                int id = db.createNextSimId();
+                String name = nameField.getText().trim();
+                double burningArea = readNumber(burningAreaField, "Burning Area");
+                double density = readNumber(densityField, "Density");
+                double burnRate = readNumber(burnRateField, "Burn Rate Coefficient");
+                double exponent = readNumber(exponentField, "Pressure Exponent");
+                double gamma = readNumber(gammaField, "Specific Heat Ratio");
+                double flameTemp = readNumber(flameTempField, "Flame Temperature");
+                double gasConstant = readNumber(gasConstantField, "Gas Constant");
 
-                Prelim pre_result = StateEstimation.prelimCalc(id, entranceArea, throatArea, exitArea);
-                db.addPrelim(pre_result);
+                // C: Build the inputs and hand them to Prelim, which runs StateEstimation
+                // and keeps the results
+                Nozzle nozzle = new Nozzle(entranceArea, throatArea, exitArea);
+                Propellant propellant = new Propellant(name, burningArea, density, burnRate, exponent,
+                        gamma, flameTemp, gasConstant);
 
-                Nozzle nozzle = new Nozzle();
-                nozzle.setEntranceArea(entranceArea);
-                nozzle.setThroatArea(throatArea);
-                nozzle.setExitArea(exitArea);
+                int id = nextSimId();
+                Prelim prelim = new Prelim(id, propellant, nozzle, ambPressure);
+                db.addPrelim(prelim);
 
-                Propellant propellant = new Propellant();
-                Final finalResult = StateEstimation.finalCalc(id, propellant, nozzle, ambPressure);
-                db.addFinal(finalResult);
+                // C: Final (CFD) results are added by the CFD section once it's built
 
+                StateEstimation est = prelim.getEstimation();
+                ThrustData performance = est.getPerformanceData();
                 statusLabel.setStyle("-fx-text-fill: darkgreen;");
-                statusLabel.setText("Case #" + id + ": Prelim and Final Values have been added to Database/File!");
+                statusLabel.setText(String.format(
+                        "Case #%d added to the database: %s | Chamber pressure %,.0f Pa | Thrust %,.0f N | Isp %.1f s",
+                        id, est.getRegime(), est.getChamberPressure(), performance.getThrustForce(),
+                        performance.getIsp()));
 
                 // C: E was already used Et was used instead/ used google&gemini to find a way
                 // to display error messages
@@ -134,10 +170,52 @@ public class GUI_Test_JavaFX extends Application {
             }
         });
 
-        VBox simBox = new VBox(10, heading, entranceField, throatField, exitField, ambientField,
-                enterValueButton, backButton, statusLabel);
+        VBox simBox = new VBox(10, heading, form, enterValueButton, backButton, statusLabel);
         simBox.setAlignment(Pos.CENTER);
-        rootLayout.setCenter(simBox);
+        simBox.setPadding(new Insets(10));
+
+        // C: Scroll pane in case the window is too small for all the fields
+        ScrollPane scrollPane = new ScrollPane(simBox);
+        scrollPane.setFitToWidth(true);
+        rootLayout.setCenter(scrollPane);
+    }
+
+    // C: Text field with example text shown when empty
+    private TextField field(String prompt) {
+        TextField f = new TextField();
+        f.setPromptText(prompt);
+        f.setPrefWidth(420);
+        return f;
+    }
+
+    private void addRow(GridPane form, int row, String labelText, TextField f) {
+        form.add(new Label(labelText + ":"), 0, row);
+        form.add(f, 1, row);
+    }
+
+    // C: Reads a number from a field, naming the field if it's empty or not a number
+    private double readNumber(TextField f, String name) {
+        String text = f.getText().trim();
+        if (text.isEmpty()) {
+            throw new IllegalArgumentException(name + " is empty");
+        }
+        try {
+            return Double.parseDouble(text);
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException(name + " must be a number, but was \"" + text + "\"");
+        }
+    }
+
+    // C: Next unused simulation ID (one more than the highest ID in the database)
+    private int nextSimId() {
+        int max = 0;
+        for (Prelim p : db.getPrelimStates()) {
+            max = Math.max(max, p.getId());
+        }
+        for (Final f : db.getFinalStates()) {
+            max = Math.max(max, f.getId());
+        }
+        return max + 1;
     }
 
     private void showResults() {
@@ -161,7 +239,7 @@ public class GUI_Test_JavaFX extends Application {
         // C: Scroll pane allows scrollign wihtin the option box
         ScrollPane scrollPane = new ScrollPane(resultsContainer);
         scrollPane.setFitToWidth(true);
-        scrollPane.setPrefHeight(290);
+        scrollPane.setPrefHeight(450);
 
         populateResultsContainer(resultsContainer, viewSelector.getValue());
         viewSelector.getSelectionModel().selectedItemProperty().addListener(
@@ -174,19 +252,6 @@ public class GUI_Test_JavaFX extends Application {
         wrapper.setAlignment(Pos.CENTER);
         rootLayout.setCenter(wrapper);
     }
-
-    /*
-     * C: Original results example
-     * private void showResults() {
-     * Button saveResultNewFile = new Button("Save results in a new file?");
-     * Button returnButton = new Button("Back");
-     * returnButton.setOnAction(e -> showMenu());
-     * 
-     * VBox resultsBox = new VBox(10, returnButton, saveResultNewFile);
-     * resultsBox.setAlignment(Pos.CENTER);
-     * rootLayout.setCenter(resultsBox);
-     * }
-     */
 
     // C: Function to help seperate the different groups with the two different
     // methods
@@ -221,7 +286,8 @@ public class GUI_Test_JavaFX extends Application {
                 boolean foundPrelim = false;
                 for (Prelim p : db.getPrelimStates()) {
                     if (p.getId() == id) {
-                        idGroup.getChildren().add(new Label("  Prelim: " + formatPrelim(p)));
+                        idGroup.getChildren().add(new Label("  Prelim:"));
+                        idGroup.getChildren().add(prelimTable(p));
                         foundPrelim = true;
                     }
                 }
@@ -251,7 +317,8 @@ public class GUI_Test_JavaFX extends Application {
                 container.getChildren().add(new Label("No Prelim records."));
             } else {
                 for (Prelim p : db.getPrelimStates()) {
-                    container.getChildren().add(new Label(formatPrelim(p)));
+                    container.getChildren().add(new Label("Simulation ID: " + p.getId()));
+                    container.getChildren().add(prelimTable(p));
                 }
             }
 
@@ -269,10 +336,29 @@ public class GUI_Test_JavaFX extends Application {
         }
     }
 
+    // C: Table of every stage in a Prelim (monospace font so the columns line up)
+    private Label prelimTable(Prelim p) {
+        Label table = new Label(formatPrelim(p));
+        table.setStyle("-fx-font-family: 'monospace';");
+        return table;
+    }
+
     private String formatPrelim(Prelim p) {
-        return String.format(
-                "ID: %d | S1: %.2f | S2: %.2f | S3: %.2f | S4: %.2f | S5: %.2f",
-                p.getId(), p.getStateOne(), p.getStateTwo(), p.getStateThree(), p.getStateFour(), p.getStateFive());
+        StringBuilder sb = new StringBuilder();
+        sb.append(String.format("%-16s %9s %13s %8s %6s %9s %10s %7s%n",
+                "Stage", "Area m^2", "Pressure Pa", "Temp K", "Mach", "Vel m/s", "Thrust N", "Isp s"));
+        FlowState[] states = p.getFlowStates();
+        double[] areas = p.getStageAreas();
+        for (int i = 0; i < states.length; i++) {
+            FlowState f = states[i];
+            ThrustData t = p.findThrust(f.getStageName());
+            String thrust = (t == null) ? "-" : String.format("%,.0f", t.getThrustForce());
+            String isp = (t == null) ? "-" : String.format("%.1f", t.getIsp());
+            sb.append(String.format("%-16s %9.5f %,13.0f %8.1f %6.2f %9.2f %10s %7s%n",
+                    f.getStageName(), areas[i], f.getPressure(), f.getTemperature(), f.getMachNumber(),
+                    f.getVelocity(), thrust, isp));
+        }
+        return sb.toString();
     }
 
     private String formatFinal(Final f) {
@@ -281,7 +367,14 @@ public class GUI_Test_JavaFX extends Application {
                 f.getId(), f.getStateOne(), f.getStateTwo(), f.getStateThree(), f.getStateFour(), f.getStateFive());
     }
 
+    // C: Reads the same CSV format fuelRunSim saves:
+    // Prelim rows (one per stage):
+    // id,Prelim,stage,area,pressure,totalPressure,temperature,mach,velocity,thrust,massFlow,isp
+    // Final rows: id,Final,state1,...,state5
     private void loadResultsFromCsv(String filename) {
+        // C: One Prelim is saved as several rows, so group its rows by ID first
+        Map<Integer, List<String[]>> prelimRows = new LinkedHashMap<>();
+
         try (Scanner fileHandle = new Scanner(new File(filename))) {
             while (fileHandle.hasNextLine()) {
                 String line = fileHandle.nextLine().trim();
@@ -289,12 +382,13 @@ public class GUI_Test_JavaFX extends Application {
                     continue;
                 }
 
-                // Skip header rows (e.g., starting with "Burn Time [s]" or "ID")
-                String[] parts = line.split(",");
-                if (parts.length < 7) {
+                // C: -1 keeps the empty thrust columns at the end of a Prelim row
+                String[] parts = line.split(",", -1);
+                if (parts.length < 2) {
                     continue;
                 }
 
+                // Skip header rows (e.g., starting with "Burn Time [s]" or "ID")
                 String idStr = parts[0].trim();
                 if (idStr.equalsIgnoreCase("id") || idStr.startsWith("Burn Time")) {
                     continue;
@@ -303,15 +397,18 @@ public class GUI_Test_JavaFX extends Application {
                 try {
                     int id = Integer.parseInt(idStr);
                     String type = parts[1].trim();
-                    double s1 = Double.parseDouble(parts[2].trim());
-                    double s2 = Double.parseDouble(parts[3].trim());
-                    double s3 = Double.parseDouble(parts[4].trim());
-                    double s4 = Double.parseDouble(parts[5].trim());
-                    double s5 = Double.parseDouble(parts[6].trim());
 
-                    if ("Prelim".equalsIgnoreCase(type)) {
-                        db.addPrelim(new Prelim(id, s1, s2, s3, s4, s5));
-                    } else if ("Final".equalsIgnoreCase(type)) {
+                    if ("Prelim".equalsIgnoreCase(type) && parts.length >= 12) {
+                        if (!prelimRows.containsKey(id)) {
+                            prelimRows.put(id, new ArrayList<>());
+                        }
+                        prelimRows.get(id).add(parts);
+                    } else if ("Final".equalsIgnoreCase(type) && parts.length >= 7) {
+                        double s1 = Double.parseDouble(parts[2].trim());
+                        double s2 = Double.parseDouble(parts[3].trim());
+                        double s3 = Double.parseDouble(parts[4].trim());
+                        double s4 = Double.parseDouble(parts[5].trim());
+                        double s5 = Double.parseDouble(parts[6].trim());
                         db.addFinal(new Final(id, s1, s2, s3, s4, s5));
                     }
                 } catch (NumberFormatException rowEx) {
@@ -321,5 +418,34 @@ public class GUI_Test_JavaFX extends Application {
         } catch (FileNotFoundException e) {
             System.out.println("CSV file not found (" + filename + "), starting with empty database.");
         }
+
+        // C: Then turn each group of rows into one Prelim
+        for (int id : prelimRows.keySet()) {
+            try {
+                db.addPrelim(buildPrelim(id, prelimRows.get(id)));
+            } catch (IllegalArgumentException ex) {
+                System.out.println("Skipping simulation " + id + ": bad value in the file");
+            }
+        }
+    }
+
+    // C: Rebuilds one Prelim from its CSV rows (one row per stage)
+    private Prelim buildPrelim(int id, List<String[]> rows) {
+        FlowState[] states = new FlowState[rows.size()];
+        double[] areas = new double[rows.size()];
+        List<ThrustData> thrust = new ArrayList<>();
+        for (int i = 0; i < rows.size(); i++) {
+            String[] p = rows.get(i);
+            areas[i] = num(p[3]);
+            states[i] = new FlowState(p[2].trim(), num(p[4]), num(p[6]), num(p[7]), num(p[8]), num(p[5]));
+            if (!p[9].trim().isEmpty()) { // C: empty thrust column = no thrust at this stage
+                thrust.add(new ThrustData(p[2].trim(), num(p[9]), num(p[4]), num(p[10]), num(p[11])));
+            }
+        }
+        return new Prelim(id, states, areas, thrust.toArray(new ThrustData[0]));
+    }
+
+    private double num(String s) {
+        return Double.parseDouble(s.trim());
     }
 }

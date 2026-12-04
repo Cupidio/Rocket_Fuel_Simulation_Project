@@ -1,10 +1,10 @@
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.ArrayList;  
+import java.util.LinkedHashMap;  
 import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
+import java.util.List;  
+import java.util.Map;  
 import java.util.Scanner;
 import java.util.Set;
 import javafx.application.Application;
@@ -21,6 +21,7 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+
 
 public class GUI_Test_JavaFX extends Application {
 
@@ -45,7 +46,7 @@ public class GUI_Test_JavaFX extends Application {
         this.rootLayout = new BorderPane();
         this.rootLayout.setStyle("-fx-background-color: lightblue; -fx-padding: 20;");
 
-        // C: Bigger window so the nozzle and propellant fields fit
+        // Bigger window so the nozzle and propellant fields fit  // AI-assisted (Claude)
         Scene scene = new Scene(rootLayout, 750, 650);
         primaryStage.setScene(scene);
         primaryStage.setTitle("Solid Fuel Combustion Simulation");
@@ -81,16 +82,18 @@ public class GUI_Test_JavaFX extends Application {
     // C: Menu option 1: Start Simulation
     private void startSim() {
 
+        // C: Got examples of the values
         Label heading = new Label("Enter Simulation Parameters");
         heading.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
 
-        // C: Nozzle and ambient conditions (example values work together as one set)
+        TextField idField = field("Simulation ID (whole number, next unused: " + nextSimId() + ")");
+        // Nozzle and ambient conditions (example values work together as one set)
         TextField entranceField = field("Nozzle Entrance Area (m^2, e.g., 0.15)");
         TextField throatField = field("Nozzle Throat Area (m^2, e.g., 0.05)");
         TextField exitField = field("Nozzle Exit Area (m^2, e.g., 0.2115)");
         TextField ambientField = field("Ambient Pressure (Pa, e.g., 101325)");
 
-        // C: Propellant properties (example values are KNSU)
+        // Propellant properties (example values are KNSU)
         TextField nameField = field("Propellant Name (e.g., KNSU)");
         TextField burningAreaField = field("Burning Surface Area (m^2, e.g., 11.25)");
         TextField densityField = field("Propellant Density (kg/m^3, e.g., 1841)");
@@ -100,32 +103,38 @@ public class GUI_Test_JavaFX extends Application {
         TextField flameTempField = field("Flame Temperature (K, e.g., 1720)");
         TextField gasConstantField = field("Gas Constant R (J/(kg*K), e.g., 208.6)");
 
+        // ===== AI-assisted (Claude) begin =====
         GridPane form = new GridPane();
         form.setHgap(10);
         form.setVgap(8);
-        addRow(form, 0, "Entrance Area", entranceField);
-        addRow(form, 1, "Throat Area", throatField);
-        addRow(form, 2, "Exit Area", exitField);
-        addRow(form, 3, "Ambient Pressure", ambientField);
-        addRow(form, 4, "Propellant Name", nameField);
-        addRow(form, 5, "Burning Area", burningAreaField);
-        addRow(form, 6, "Density", densityField);
-        addRow(form, 7, "Burn Rate Coeff. a", burnRateField);
-        addRow(form, 8, "Pressure Exponent n", exponentField);
-        addRow(form, 9, "Specific Heat Ratio", gammaField);
-        addRow(form, 10, "Flame Temperature", flameTempField);
-        addRow(form, 11, "Gas Constant R", gasConstantField);
+        addRow(form, 0, "Simulation ID", idField);
+        addRow(form, 1, "Entrance Area", entranceField);
+        addRow(form, 2, "Throat Area", throatField);
+        addRow(form, 3, "Exit Area", exitField);
+        addRow(form, 4, "Ambient Pressure", ambientField);
+        addRow(form, 5, "Propellant Name", nameField);
+        addRow(form, 6, "Burning Area", burningAreaField);
+        addRow(form, 7, "Density", densityField);
+        addRow(form, 8, "Burn Rate Coeff. a", burnRateField);
+        addRow(form, 9, "Pressure Exponent n", exponentField);
+        addRow(form, 10, "Specific Heat Ratio", gammaField);
+        addRow(form, 11, "Flame Temperature", flameTempField);
+        addRow(form, 12, "Gas Constant R", gasConstantField);
+        // ===== AI-assisted (Claude) END =====
 
         Button enterValueButton = new Button("Confirm Values");
         Button backButton = new Button("Return");
         Label statusLabel = new Label();
-        statusLabel.setWrapText(true);
+        statusLabel.setWrapText(true);  // AI-assisted (Claude)
 
         backButton.setOnAction(e -> showMenu());
 
         // C: To avoid the glitch when calculating, we used a try statement
         enterValueButton.setOnAction(e -> {
             try {
+                // Check the ID first so a duplicate is caught before anything runs
+                int id = readId(idField);
+
                 double entranceArea = readNumber(entranceField, "Entrance Area");
                 double throatArea = readNumber(throatField, "Throat Area");
                 double exitArea = readNumber(exitField, "Exit Area");
@@ -140,17 +149,20 @@ public class GUI_Test_JavaFX extends Application {
                 double flameTemp = readNumber(flameTempField, "Flame Temperature");
                 double gasConstant = readNumber(gasConstantField, "Gas Constant");
 
-                // C: Build the inputs and hand them to Prelim, which runs StateEstimation
+                // Build the inputs and hand them to Prelim, which runs StateEstimation
                 // and keeps the results
                 Nozzle nozzle = new Nozzle(entranceArea, throatArea, exitArea);
                 Propellant propellant = new Propellant(name, burningArea, density, burnRate, exponent,
                         gamma, flameTemp, gasConstant);
 
-                int id = nextSimId();
                 Prelim prelim = new Prelim(id, propellant, nozzle, ambPressure);
                 db.addPrelim(prelim);
 
-                // C: Final (CFD) results are added by the CFD section once it's built
+                // Clear the ID so the next run needs a new one, and suggest the next free ID
+                idField.setText("");
+                idField.setPromptText("Simulation ID (whole number, next unused: " + nextSimId() + ")");
+
+                // Final (CFD) results are added by the CFD section once it's built
 
                 StateEstimation est = prelim.getEstimation();
                 ThrustData performance = est.getPerformanceData();
@@ -170,17 +182,19 @@ public class GUI_Test_JavaFX extends Application {
             }
         });
 
+        // ===== AI-assisted (Claude) START: form layout and scroll pane =====
         VBox simBox = new VBox(10, heading, form, enterValueButton, backButton, statusLabel);
         simBox.setAlignment(Pos.CENTER);
         simBox.setPadding(new Insets(10));
 
-        // C: Scroll pane in case the window is too small for all the fields
+        // Scroll pane in case the window is too small for all the fields
         ScrollPane scrollPane = new ScrollPane(simBox);
         scrollPane.setFitToWidth(true);
         rootLayout.setCenter(scrollPane);
+        // ===== AI-assisted (Claude) END =====
     }
 
-    // C: Text field with example text shown when empty
+    // Text field with example text shown when empty
     private TextField field(String prompt) {
         TextField f = new TextField();
         f.setPromptText(prompt);
@@ -193,7 +207,7 @@ public class GUI_Test_JavaFX extends Application {
         form.add(f, 1, row);
     }
 
-    // C: Reads a number from a field, naming the field if it's empty or not a number
+    // Reads a number from a field, naming the field if it's empty or not a number
     private double readNumber(TextField f, String name) {
         String text = f.getText().trim();
         if (text.isEmpty()) {
@@ -206,7 +220,29 @@ public class GUI_Test_JavaFX extends Application {
         }
     }
 
-    // C: Next unused simulation ID (one more than the highest ID in the database)
+    // Reads the simulation ID: must be a positive whole number not already used
+    // by another simulation
+    private int readId(TextField f) {
+        String text = f.getText().trim();
+        if (text.isEmpty()) {
+            throw new IllegalArgumentException("Simulation ID is empty");
+        }
+        int id;
+        try {
+            id = Integer.parseInt(text);
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("Simulation ID must be a whole number, but was \"" + text + "\"");
+        }
+        if (id <= 0) {
+            throw new IllegalArgumentException("Simulation ID must be positive, but was " + id);
+        }
+        if (db.findPrelimByID(String.valueOf(id)) != null) {
+            throw new IllegalArgumentException("A simulation with ID " + id + " already exists. Enter a different ID.");
+        }
+        return id;
+    }
+
+    // Next unused simulation ID (one more than the highest ID in the database)
     private int nextSimId() {
         int max = 0;
         for (Prelim p : db.getPrelimStates()) {
@@ -239,7 +275,7 @@ public class GUI_Test_JavaFX extends Application {
         // C: Scroll pane allows scrollign wihtin the option box
         ScrollPane scrollPane = new ScrollPane(resultsContainer);
         scrollPane.setFitToWidth(true);
-        scrollPane.setPrefHeight(450);
+        scrollPane.setPrefHeight(450);  // AI-assisted (Claude)
 
         populateResultsContainer(resultsContainer, viewSelector.getValue());
         viewSelector.getSelectionModel().selectedItemProperty().addListener(
@@ -286,8 +322,8 @@ public class GUI_Test_JavaFX extends Application {
                 boolean foundPrelim = false;
                 for (Prelim p : db.getPrelimStates()) {
                     if (p.getId() == id) {
-                        idGroup.getChildren().add(new Label("  Prelim:"));
-                        idGroup.getChildren().add(prelimTable(p));
+                        idGroup.getChildren().add(new Label("  Prelim:"));  // AI-assisted (Claude)
+                        idGroup.getChildren().add(prelimTable(p));  // AI-assisted (Claude)
                         foundPrelim = true;
                     }
                 }
@@ -317,8 +353,8 @@ public class GUI_Test_JavaFX extends Application {
                 container.getChildren().add(new Label("No Prelim records."));
             } else {
                 for (Prelim p : db.getPrelimStates()) {
-                    container.getChildren().add(new Label("Simulation ID: " + p.getId()));
-                    container.getChildren().add(prelimTable(p));
+                    container.getChildren().add(new Label("Simulation ID: " + p.getId()));  // AI-assisted (Claude)
+                    container.getChildren().add(prelimTable(p));  // AI-assisted (Claude)
                 }
             }
 
@@ -336,13 +372,14 @@ public class GUI_Test_JavaFX extends Application {
         }
     }
 
-    // C: Table of every stage in a Prelim (monospace font so the columns line up)
+    // Table of every stage in a Prelim (monospace font so the columns line up)
     private Label prelimTable(Prelim p) {
         Label table = new Label(formatPrelim(p));
         table.setStyle("-fx-font-family: 'monospace';");
         return table;
     }
 
+    // ===== AI-assisted (Claude) START =====
     private String formatPrelim(Prelim p) {
         StringBuilder sb = new StringBuilder();
         sb.append(String.format("%-16s %9s %13s %8s %6s %9s %10s %7s%n",
@@ -360,6 +397,7 @@ public class GUI_Test_JavaFX extends Application {
         }
         return sb.toString();
     }
+    // ===== AI-assisted (Claude) END =====
 
     private String formatFinal(Final f) {
         return String.format(
@@ -367,12 +405,12 @@ public class GUI_Test_JavaFX extends Application {
                 f.getId(), f.getStateOne(), f.getStateTwo(), f.getStateThree(), f.getStateFour(), f.getStateFive());
     }
 
-    // C: Reads the same CSV format fuelRunSim saves:
+    // Reads the same CSV format fuelRunSim saves:
     // Prelim rows (one per stage):
     // id,Prelim,stage,area,pressure,totalPressure,temperature,mach,velocity,thrust,massFlow,isp
     // Final rows: id,Final,state1,...,state5
     private void loadResultsFromCsv(String filename) {
-        // C: One Prelim is saved as several rows, so group its rows by ID first
+        // One Prelim is saved as several rows, so group its rows by ID first
         Map<Integer, List<String[]>> prelimRows = new LinkedHashMap<>();
 
         try (Scanner fileHandle = new Scanner(new File(filename))) {
@@ -382,7 +420,7 @@ public class GUI_Test_JavaFX extends Application {
                     continue;
                 }
 
-                // C: -1 keeps the empty thrust columns at the end of a Prelim row
+                // -1 keeps the empty thrust columns at the end of a Prelim row
                 String[] parts = line.split(",", -1);
                 if (parts.length < 2) {
                     continue;
@@ -419,7 +457,7 @@ public class GUI_Test_JavaFX extends Application {
             System.out.println("CSV file not found (" + filename + "), starting with empty database.");
         }
 
-        // C: Then turn each group of rows into one Prelim
+        // Then turn each group of rows into one Prelim
         for (int id : prelimRows.keySet()) {
             try {
                 db.addPrelim(buildPrelim(id, prelimRows.get(id)));
@@ -429,7 +467,7 @@ public class GUI_Test_JavaFX extends Application {
         }
     }
 
-    // C: Rebuilds one Prelim from its CSV rows (one row per stage)
+    // Rebuilds one Prelim from its CSV rows (one row per stage)
     private Prelim buildPrelim(int id, List<String[]> rows) {
         FlowState[] states = new FlowState[rows.size()];
         double[] areas = new double[rows.size()];
@@ -438,7 +476,7 @@ public class GUI_Test_JavaFX extends Application {
             String[] p = rows.get(i);
             areas[i] = num(p[3]);
             states[i] = new FlowState(p[2].trim(), num(p[4]), num(p[6]), num(p[7]), num(p[8]), num(p[5]));
-            if (!p[9].trim().isEmpty()) { // C: empty thrust column = no thrust at this stage
+            if (!p[9].trim().isEmpty()) { // empty thrust column = no thrust at this stage
                 thrust.add(new ThrustData(p[2].trim(), num(p[9]), num(p[4]), num(p[10]), num(p[11])));
             }
         }

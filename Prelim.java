@@ -10,7 +10,7 @@ public class Prelim {
     // Run a new simulation
     public Prelim(int id, Propellant propellant, Nozzle nozzle, double ambientPressure) {
         this.id = id;
-        this.estimation = new StateEstimation(propellant, nozzle);
+        this.estimation = new StateEstimation(propellant, nozzle, ambientPressure);
         estimation.runSimulation();
         this.flowStates = estimation.getFlowStates();
         this.stageAreas = estimation.getStageAreas();

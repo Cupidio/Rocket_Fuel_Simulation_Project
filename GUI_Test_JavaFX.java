@@ -289,6 +289,7 @@ public class GUI_Test_JavaFX extends Application {
                     continue;
                 }
 
+                // C: Skipped header row/Concept from CS225 Suggested by Gemini
                 // Skip header rows (e.g., starting with "Burn Time [s]" or "ID")
                 String[] parts = line.split(",");
                 if (parts.length < 7) {
@@ -315,7 +316,7 @@ public class GUI_Test_JavaFX extends Application {
                         db.addFinal(new Final(id, s1, s2, s3, s4, s5));
                     }
                 } catch (NumberFormatException rowEx) {
-                    System.out.println("Skipping non-numeric or malformed CSV line: " + line);
+                    System.out.println("Skipping non numeric or malformed CSV line: " + line);
                 }
             }
         } catch (FileNotFoundException e) {

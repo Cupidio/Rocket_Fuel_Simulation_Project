@@ -1,226 +1,204 @@
-import java.util.Objects;
+import java.util.ArrayList;
 
 public class StateEstimation {
 
     // init
+    // Propellant and Nozzle are built by the input code
     private final Propellant simPropellant;
     private final Nozzle simNozzle;
-    private final ThermodynamicSolver solver;
-    private final double ambientPressure;
+    private final Combustion_test simCombustor;
+    private final double ambientPressure; // Back pressure the nozzle exhausts into (Pa)
+    private ThermodynamicSolver solver; // chamber pressure depends on the inputs
 
     // Results
+    private double kn;
     private double contractionRatio;
     private double expansionRatio;
     private double entranceMach;
     private double designExitMach;
     private double designExitPressure;
     private double exitShockPressure;
-    private NozzleRegime regime;
-    private double shockUpstreamMach = Double.NaN; // NaN unless regime is SHOCK_IN_NOZZLE
+    private double shockUpstreamMach = Double.NaN; // Only when shock in the nozzle
     private double shockArea = Double.NaN;
-    private final double kn;
     private double optimalAltitude;
+    private NozzleRegime regime;
+    private FlowState[] flowStates; // Every stage, in order
+    private double[] stageAreas; // Area of each stage, same order as flowStates
+    private ThrustData[] stageThrust; // Only the stages where thrust makes sense
     private FlowState exitState;
-    private FlowState[] flowStates;
-    private double[] stageAreas;
-    private ThrustData[] stageThrustData;
     private ThrustData performanceData;
 
-    // Chamber pressure solved from the propellant. Its area is the burning surface
-    // A_b
-    public StateEstimation(Propellant propellant, double ambientPressure, Nozzle nozzle) {
-        Objects.requireNonNull(propellant, "Propellant must not be null");
-        Objects.requireNonNull(nozzle, "Nozzle must not be null");
+    // Sea level
+    public StateEstimation(Propellant propellant, Nozzle nozzle) {
+        this(propellant, nozzle, StandardAtmosphere.getSeaLevelPressure());
+    }
 
-        double entranceArea = nozzle.getEntranceArea();
-        double throatArea = nozzle.getThroatArea();
-        double exitArea = nozzle.getExitArea();
-
-        // The area-Mach solver needs A/A* > 1 on both sides of the throat
-        if (throatArea <= 0 || entranceArea <= throatArea || exitArea <= throatArea) {
-            throw new IllegalArgumentException(String.format(
-                    "Invalid nozzle geometry: entrance (%.4f) and exit (%.4f) must both be larger than throat (%.4f) m^2",
-                    entranceArea, exitArea, throatArea));
+    public StateEstimation(Propellant propellant, Nozzle nozzle, double ambientPressure) {
+        if (propellant == null || nozzle == null) {
+            throw new IllegalArgumentException("Propellant and nozzle cannot be null");
         }
-        if (!(ambientPressure > 0)) {
-            throw new IllegalArgumentException("Ambient pressure must be positive");
-        }
-
-        double chamberPressure = chamberPressureForSolver(propellant, throatArea);
-
         this.simPropellant = propellant;
         this.simNozzle = nozzle;
-        this.ambientPressure = ambientPressure;
-        this.kn = propellant.getPropellantArea() / throatArea;
-        this.solver = new ThermodynamicSolver(
-                propellant.getSpecificHeatRatio(),
-                propellant.getGasConstant(),
-                chamberPressure,
-                propellant.getFlameTemperature());
-
-        // calcFinal() needs state from calcPrelim()
-        calcPrelim();
-        calcFinal();
+        this.ambientPressure = InputCheck.requirePositive("Ambient pressure", ambientPressure);
+        this.simCombustor = new Combustion_test();
     }
 
-    private static double chamberPressureForSolver(Propellant prop, double throatArea) {
-        return ThermodynamicSolver.equilibriumChamberPressure(prop.getPropellantArea(), throatArea,
-                prop.getDensity(), prop.getBurnRateCoefficient(), prop.getPressureExponent(),
-                prop.getSpecificHeatRatio(), prop.getGasConstant(), prop.getFlameTemperature());
+    // Standalone test
+    public static void main(String[] args) {
+        Propellant testPropellant = new Propellant("Test APCP", 9.4, 1750.0, 2.81e-5, 0.35, 1.4, 3000.0, 287.05);
+        // nozzle values that give us Mach 3 at the exit 
+        Nozzle testNozzle = new Nozzle(0.15, 0.05, 0.2115);
+
+        StateEstimation simulation = new StateEstimation(testPropellant, testNozzle);
+        simulation.runSimulation();
+        simulation.calcPrelim();
+        simulation.calcFinal();
     }
 
-    private void calcPrelim() {
+    // Runs the whole sim
+    public void runSimulation() {
         double entranceArea = simNozzle.getEntranceArea();
         double throatArea = simNozzle.getThroatArea();
         double exitArea = simNozzle.getExitArea();
+        if (entranceArea <= throatArea || exitArea <= throatArea) {
+            throw new IllegalArgumentException(
+                    "The throat must be smaller than both the entrance and the exit area");
+        }
 
-        this.contractionRatio = entranceArea / throatArea;
-        this.expansionRatio = exitArea / throatArea;
-        this.entranceMach = solver.solveMachFromAreaRatio(contractionRatio, false); // Subsonic
-        this.designExitMach = solver.solveMachFromAreaRatio(expansionRatio, true); // Supersonic
-        this.designExitPressure = solver.designExitPressure(expansionRatio);
-        this.exitShockPressure = solver.exitShockPressure(expansionRatio);
+        // Chamber pressure from the propellant burning at steady state
+        double gamma = simPropellant.getSpecificHeatRatio();
+        double gasConstant = simPropellant.getGasConstant();
+        double flameTemp = simPropellant.getFlameTemperature();
+        // Sutton & Biblarz, Rocket Propulsion Elements, 9th edition
+        kn = simPropellant.getPropellantArea() / throatArea;
+        double chamberPressure = ThermodynamicSolver.equilibriumChamberPressure(
+                simPropellant.getPropellantArea(), throatArea, simPropellant.getDensity(),
+                simPropellant.getBurnRateCoefficient(), simPropellant.getPressureExponent(),
+                gamma, gasConstant, flameTemp);
+        solver = new ThermodynamicSolver(gamma, gasConstant, chamberPressure, flameTemp);
 
-        // regime (throws if nozzle won't choke)
-        this.regime = solver.classifyRegime(expansionRatio, ambientPressure);
+        // sutton & biblarz, Rocket Propulsion Elements, 9th edition
+        contractionRatio = entranceArea / throatArea;
+        expansionRatio = exitArea / throatArea;
 
+        // solve for Mach numbers
+        entranceMach = solver.solveMachFromAreaRatio(contractionRatio, false); // Subsonic
+        designExitMach = solver.solveMachFromAreaRatio(expansionRatio, true); // Supersonic
+        designExitPressure = solver.designExitPressure(expansionRatio);
+        exitShockPressure = solver.exitShockPressure(expansionRatio);
+        regime = solver.classifyRegime(expansionRatio, ambientPressure);
+
+        // flow states
         FlowState combustor = solver.computeIsentropicFlow("Combustor", 0.0);
         FlowState entrance = solver.computeIsentropicFlow("Entrance", entranceMach);
         FlowState throat = solver.computeIsentropicFlow("Throat", 1.0); // Choked
 
+        boolean[] stageHasThrust;
+        // Anderson, Modern Compressible Flow 3rd edition
         if (regime == NozzleRegime.SHOCK_IN_NOZZLE) {
             // Subsonic exit at ambient pressure fixes the exit Mach and the post-shock
-            // total pressure
             double exitMach = solver.solveShockInNozzleExitMach(ambientPressure, throatArea, exitArea);
             double exitTotalPressure = ambientPressure * solver.stagnationPressureRatio(exitMach);
 
-            // The total pressure lost tells us the shock strength, which tells us where it
-            // sits
-            this.shockUpstreamMach = solver.solveMachFromTotalPressureRatio(
-                    exitTotalPressure / solver.getChamberPressure());
-            this.shockArea = solver.areaRatioFromMach(shockUpstreamMach) * throatArea;
+            // The total pressure lost tells us the shock strength
+            shockUpstreamMach = solver.solveMachFromTotalPressureRatio(exitTotalPressure / solver.getChamberPressure());
+            shockArea = solver.areaRatioFromMach(shockUpstreamMach) * throatArea;
 
             FlowState preShock = solver.computeIsentropicFlow("Pre-Shock", shockUpstreamMach);
             FlowState postShock = solver.computeNormalShock("Post-Shock", preShock);
-            this.exitState = solver.computeIsentropicFlow("Exit (subsonic)", exitMach, exitTotalPressure);
+            exitState = solver.computeIsentropicFlow("Exit (subsonic)", exitMach, exitTotalPressure);
 
-            this.flowStates = new FlowState[] { combustor, entrance, throat, preShock, postShock, exitState };
-            this.stageAreas = new double[] { entranceArea, entranceArea, throatArea, shockArea, shockArea, exitArea };
+            flowStates = new FlowState[] { combustor, entrance, throat, preShock, postShock, exitState };
+            stageAreas = new double[] { entranceArea, entranceArea, throatArea, shockArea, shockArea, exitArea };
+            stageHasThrust = new boolean[] { false, false, true, true, false, true };
         } else {
-            // Shock-free inside; any mismatch with ambient is resolved outside nozzle
-            this.exitState = solver.computeIsentropicFlow("Exit", designExitMach);
-            this.flowStates = new FlowState[] { combustor, entrance, throat, exitState };
-            this.stageAreas = new double[] { entranceArea, entranceArea, throatArea, exitArea };
+            // Shock-free inside; any mismatch with ambient is resolved outside
+            shockUpstreamMach = Double.NaN;
+            shockArea = Double.NaN;
+            exitState = solver.computeIsentropicFlow("Exit", designExitMach);
+            flowStates = new FlowState[] { combustor, entrance, throat, exitState };
+            stageAreas = new double[] { entranceArea, entranceArea, throatArea, exitArea };
+            stageHasThrust = new boolean[] { false, false, true, true };
         }
 
-        simNozzle.stateOne = combustor.getPressure();
-        simNozzle.stateTwo = entrance.getPressure();
-        simNozzle.stateThree = throat.getPressure();
-        simNozzle.stateFour = exitState.getPressure();
-        simNozzle.stateFive = ambientPressure; // The exhaust jet ends up at ambient pressure
-    }
-
-    private void calcFinal() {
-        double massFlow = solver.chokedMassFlow(simNozzle.getThroatArea());
-        this.stageThrustData = new ThrustData[flowStates.length];
-
+        //Used Sutton's Thrust Eq to calc
+        //Thrust if the nozzle were cut off at a stage
+        double massFlowRate = solver.chokedMassFlow(throatArea);
+        ArrayList<ThrustData> thrustList = new ArrayList<>();
         for (int i = 0; i < flowStates.length; i++) {
-            this.stageThrustData[i] = solver.calculateThrust(
-                    massFlow, flowStates[i], stageAreas[i], ambientPressure);
+            if (stageHasThrust[i]) {
+                thrustList.add(solver.calculateThrust(massFlowRate, flowStates[i], stageAreas[i], ambientPressure));
+            }
         }
+        stageThrust = thrustList.toArray(new ThrustData[0]);
+        performanceData = solver.calculateThrust(massFlowRate, exitState, exitArea, ambientPressure);
 
-        // Keep performace data
-        this.performanceData = stageThrustData[stageThrustData.length - 1];
-
-        // Alt where ambient pressure equals design exit pressure may need changes
-        this.optimalAltitude = StandardAtmosphere.altitudeForPressure(designExitPressure);
+        // Altitude where ambient pressure matches the design exit pressure
+        optimalAltitude = StandardAtmosphere.altitudeForPressure(designExitPressure);
     }
 
-    public void printReport() {
-        System.out.println("=== COMBUSTION CHAMBER ===");
-        if (simPropellant.getName() != null) {
-            System.out.printf("Propellant:       %s (Kn = %.1f)\n", simPropellant.getName(), kn);
-        }
-        System.out.printf("Chamber Pressure: %,.0f Pa (%s)\n", solver.getChamberPressure(),
-                Double.isNaN(kn) ? "given" : "solved");
-        System.out.printf("Chamber Temp:     %.1f K\n", solver.getChamberTemp());
-        System.out.printf("c*:               %.1f m/s\n\n", solver.getCharacteristicVelocity());
-
-        System.out.println("=== NOZZLE ===");
-        System.out.printf("Contraction Ratio: %.2f  -> Entrance Mach:    %.3f\n", contractionRatio, entranceMach);
-        System.out.printf("Expansion Ratio:   %.2f  -> Design Exit Mach: %.3f\n", expansionRatio, designExitMach);
-        System.out.printf("Back Pressure:     %,.0f Pa\n", ambientPressure);
-        System.out.printf("Shock at exit if:  Pa >= %,.0f Pa\n", exitShockPressure);
-        System.out.printf("Design exit P:     %,.0f Pa\n", designExitPressure);
-        System.out.printf("Regime: %s - %s\n\n", regime, regime.getDescription());
-
+    // Prints the nozzle kinematics and the state at each stage
+    public void calcPrelim() {
+        requireRun();
+        System.out.println("=== NOZZLE KINEMATICS ===");
+        System.out.printf("Propellant:        %s (Kn = %.1f)\n", simPropellant.getName(), kn);
+        System.out.printf("Chamber Pressure:  %,.0f Pa\n", getChamberPressure());
+        System.out.printf("Contraction Ratio: %.2f  -> Entrance Mach: %.3f\n", contractionRatio, entranceMach);
+        System.out.printf("Expansion Ratio:   %.2f  -> Exit Mach:     %.3f\n", expansionRatio, designExitMach);
+        System.out.printf("Regime:            %s\n", getRegimeDescription());
         if (hasNormalShock()) {
-            System.out.println("=== NORMAL SHOCK IN NOZZLE ===");
-            System.out.printf("Upstream Mach: %.3f\n", shockUpstreamMach);
-            System.out.printf("Shock Area:    %.4f m^2 (throat %.4f, exit %.4f)\n\n",
-                    shockArea, simNozzle.getThroatArea(), simNozzle.getExitArea());
+            System.out.printf("Normal Shock:      M1 = %.3f at A = %.4f m^2\n", shockUpstreamMach, shockArea);
         }
+        System.out.println();
 
-        System.out.println("=== STATE ESTIMATION ===");
+        System.out.println("=== PRELIMINARY STATE ESTIMATION ===");
         for (int i = 0; i < flowStates.length; i++) {
             flowStates[i].printState();
-            ThrustData td = stageThrustData[i];
-            System.out.printf("Stage Thrust: %,.0f N | Stage Isp: %,.1f s\n\n",
-                    td.getThrustForce(), td.getIsp());
+            System.out.printf("Area:        %.4f m^2\n\n", stageAreas[i]);
         }
 
-        double totalThrust = performanceData.getThrustForce();
+        System.out.println("=== THRUST BY STAGE (if the nozzle ended there) ===");
+        for (ThrustData thrust : stageThrust) {
+            thrust.printThrust();
+        }
+    }
 
+    // Prints the overall engine performance
+    public void calcFinal() {
+        requireRun();
         System.out.println("=== FINAL ENGINE PERFORMANCE METRICS ===");
         System.out.printf("Mass Flow Rate:   %.2f kg/s\n", performanceData.getMassFlowRate());
-        System.out.printf("Total Thrust:     %,.0f N (%.2f kN)\n", totalThrust, totalThrust / 1000.0);
+        System.out.printf("Total Thrust:     %,.0f N (%.2f kN)\n", performanceData.getThrustForce(),
+                performanceData.getThrustForce() / 1000.0);
         System.out.printf("Specific Impulse: %,.1f s\n", performanceData.getIsp());
         System.out.printf("Optimal Alt:      %s\n", getOptimalAltitudeText());
     }
 
-    // C: Recomended to add the this method to make integration easier/ Had to make
-    // static method
-    public static Prelim prelimCalc(int id, double entranceArea, double throatArea, double exitArea) {
-        Nozzle nozzle = new Nozzle();
-        nozzle.setEntranceArea(entranceArea);
-        nozzle.setThroatArea(throatArea);
-        nozzle.setExitArea(exitArea);
-
-        Propellant basePropellant = new Propellant();
-        double baseAmbPressure = 101325.0; // C: Number found on google for base ambient pressure for solid fuel
-                                           // chambers; can update later
-
-        StateEstimation estimation = new StateEstimation(basePropellant, baseAmbPressure, nozzle);
-
-        return new Prelim(id, nozzle.stateOne, nozzle.stateTwo, nozzle.stateThree, nozzle.stateFour, nozzle.stateFive);
-    }
-
-    // C: used ? operator to reduce lines of code and if/else statements; checks the
-    // data and make sure there is a valid value; prevents crashes
-    public static Final finalCalc(int id, Propellant propellant, Nozzle nozzle, double ambientPressure) {
-        StateEstimation estimation = new StateEstimation(propellant, ambientPressure, nozzle);
-        ThrustData perf = estimation.getPerformanceData();
-
-        double stateOne = (perf != null) ? perf.getThrustForce() : 0.0;
-        double stateTwo = (perf != null) ? perf.getMassFlowRate() : 0.0;
-        double stateThree = (perf != null) ? perf.getIsp() : 0.0;
-        double stateFour = (perf != null) ? perf.getExitPressure() : 0.0;
-        double stateFive = estimation.getOptimalAltitude();
-
-        return new Final(id, stateOne, stateTwo, stateThree, stateFour, stateFive);
+    private void requireRun() {
+        if (solver == null) {
+            throw new IllegalStateException("Call runSimulation() before printing results");
+        }
     }
 
     // Getters
+
+    // Use getStageName() on each entry to see which stage it is.
+    public ThrustData[] getStageThrustData() {
+        return stageThrust;
+    }
+
+    // Every stage in order
     public FlowState[] getFlowStates() {
         return flowStates;
     }
 
-    public FlowState getExitState() {
-        return exitState;
+    // Area of each stage, same order as getFlowStates()
+    public double[] getStageAreas() {
+        return stageAreas;
     }
 
-    public ThrustData[] getStageThrustData() {
-        return stageThrustData;
+    public FlowState getExitState() {
+        return exitState;
     }
 
     public ThrustData getPerformanceData() {
@@ -233,6 +211,18 @@ public class StateEstimation {
 
     public String getRegimeDescription() {
         return regime.getDescription();
+    }
+
+    public Propellant getPropellant() {
+        return simPropellant;
+    }
+
+    public Nozzle getNozzle() {
+        return simNozzle;
+    }
+
+    public Combustion_test getCombustor() {
+        return simCombustor;
     }
 
     public double getChamberPressure() {

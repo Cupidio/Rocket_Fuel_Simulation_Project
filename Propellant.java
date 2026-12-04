@@ -10,6 +10,20 @@ public class Propellant {
     private double flameTemperature; // K
     private double gasConstant; // Specific gas constant of the products, J/(kg*K)
 
+    
+    public Propellant(String name, double propellantArea, double density, double burnRateCoefficient,
+            double pressureExponent, double specificHeatRatio, double flameTemperature, double gasConstant) {
+        setName(name);
+        setPropellantArea(propellantArea);
+        setDensity(density);
+        setBurnRateCoefficient(burnRateCoefficient);
+        setPressureExponent(pressureExponent);
+        setSpecificHeatRatio(specificHeatRatio);
+        setFlameTemperature(flameTemperature);
+        setGasConstant(gasConstant);
+    }
+
+
     public String getName() {
         return name;
     }

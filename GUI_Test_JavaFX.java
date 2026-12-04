@@ -207,7 +207,12 @@ public class GUI_Test_JavaFX extends Application {
         form.add(f, 1, row);
     }
 
+<<<<<<< HEAD
+    // C: Reads a number from a field, naming the field if it's empty or not a
+    // number
+=======
     // Reads a number from a field, naming the field if it's empty or not a number
+>>>>>>> b4d9f9a18c1eafcde82108867139994a2888c19b
     private double readNumber(TextField f, String name) {
         String text = f.getText().trim();
         if (text.isEmpty()) {
@@ -420,9 +425,15 @@ public class GUI_Test_JavaFX extends Application {
                     continue;
                 }
 
+<<<<<<< HEAD
+                // Skip header rows (e.g., starting with "Burn Time [s]" or "ID")
+                String[] parts = line.split(",");
+                if (parts.length < 7) {
+=======
                 // -1 keeps the empty thrust columns at the end of a Prelim row
                 String[] parts = line.split(",", -1);
                 if (parts.length < 2) {
+>>>>>>> b4d9f9a18c1eafcde82108867139994a2888c19b
                     continue;
                 }
 
@@ -450,7 +461,7 @@ public class GUI_Test_JavaFX extends Application {
                         db.addFinal(new Final(id, s1, s2, s3, s4, s5));
                     }
                 } catch (NumberFormatException rowEx) {
-                    System.out.println("Skipping non-numeric or malformed CSV line: " + line);
+                    System.out.println("Skipping non numeric or malformed CSV line: " + line);
                 }
             }
         } catch (FileNotFoundException e) {

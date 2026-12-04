@@ -27,7 +27,8 @@ public class Propellant {
 
     public void setPropellantArea(double propellantArea) {
         if (propellantArea <= 0) {
-            throw new IllegalArgumentException("Propellant area must be positive");}
+            throw new IllegalArgumentException("Propellant area must be positive");
+        }
         this.propellantArea = propellantArea;
     }
 
@@ -37,7 +38,8 @@ public class Propellant {
 
     public void setDensity(double density) {
         if (density <= 0) {
-            throw new IllegalArgumentException("Density must be positive"); }
+            throw new IllegalArgumentException("Density must be positive");
+        }
         this.density = density;
     }
 
@@ -47,7 +49,8 @@ public class Propellant {
 
     public void setBurnRateCoefficient(double burnRateCoefficient) {
         if (burnRateCoefficient <= 0) {
-            throw new IllegalArgumentException("Burn rate coefficient must be positive");}
+            throw new IllegalArgumentException("Burn rate coefficient must be positive");
+        }
         this.burnRateCoefficient = burnRateCoefficient;
     }
 
@@ -57,7 +60,8 @@ public class Propellant {
 
     public void setPressureExponent(double pressureExponent) {
         if (pressureExponent < 0 || pressureExponent >= 1.0) {
-            throw new IllegalArgumentException("Pressure exponent (n) must satisfy 0 <= n < 1");}
+            throw new IllegalArgumentException("Pressure exponent (n) must satisfy 0 <= n < 1");
+        }
         this.pressureExponent = pressureExponent;
     }
 
@@ -67,7 +71,8 @@ public class Propellant {
 
     public void setSpecificHeatRatio(double specificHeatRatio) {
         if (specificHeatRatio <= 1.0) {
-            throw new IllegalArgumentException("Specific heat ratio (gamma) must be > 1.0");}
+            throw new IllegalArgumentException("Specific heat ratio (gamma) must be > 1.0");
+        }
         this.specificHeatRatio = specificHeatRatio;
     }
 
@@ -77,7 +82,8 @@ public class Propellant {
 
     public void setFlameTemperature(double flameTemperature) {
         if (flameTemperature <= 0) {
-            throw new IllegalArgumentException("Flame temperature must be positive");}
+            throw new IllegalArgumentException("Flame temperature must be positive");
+        }
         this.flameTemperature = flameTemperature;
     }
 
@@ -87,7 +93,8 @@ public class Propellant {
 
     public void setGasConstant(double gasConstant) {
         if (gasConstant <= 0) {
-            throw new IllegalArgumentException("Gas constant must be positive");}
+            throw new IllegalArgumentException("Gas constant must be positive");
+        }
         this.gasConstant = gasConstant;
     }
 }

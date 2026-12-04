@@ -161,7 +161,7 @@ public class GUI_Test_JavaFX extends Application {
         // C: Scroll pane allows scrollign wihtin the option box
         ScrollPane scrollPane = new ScrollPane(resultsContainer);
         scrollPane.setFitToWidth(true);
-        scrollPane.setPrefHeight(230);
+        scrollPane.setPrefHeight(290);
 
         populateResultsContainer(resultsContainer, viewSelector.getValue());
         viewSelector.getSelectionModel().selectedItemProperty().addListener(
@@ -221,29 +221,29 @@ public class GUI_Test_JavaFX extends Application {
                 boolean foundPrelim = false;
                 for (Prelim p : db.getPrelimStates()) {
                     if (p.getId() == id) {
-                        idGroup.getChildren().add(new Label("  [Prelim] " + formatPrelim(p)));
+                        idGroup.getChildren().add(new Label("  Prelim: " + formatPrelim(p)));
                         foundPrelim = true;
                     }
                 }
                 if (!foundPrelim) {
-                    idGroup.getChildren().add(new Label("  [Prelim] None"));
+                    idGroup.getChildren().add(new Label("  Prelim: None"));
                 }
 
                 boolean foundFinal = false;
                 for (Final f : db.getFinalStates()) {
                     if (f.getId() == id) {
-                        idGroup.getChildren().add(new Label("  [Final]  " + formatFinal(f)));
+                        idGroup.getChildren().add(new Label("  Final:  " + formatFinal(f)));
                         foundFinal = true;
                     }
                 }
                 if (!foundFinal) {
-                    idGroup.getChildren().add(new Label("  [Final]  None"));
+                    idGroup.getChildren().add(new Label("  Final:  None"));
                 }
 
                 container.getChildren().add(idGroup);
             }
         } else {
-            Label prelimHeader = new Label("=== PRELIM GROUP ===");
+            Label prelimHeader = new Label("=== PRELIM ===");
             prelimHeader.setStyle("-fx-font-weight: bold;");
             container.getChildren().add(prelimHeader);
 
@@ -255,7 +255,7 @@ public class GUI_Test_JavaFX extends Application {
                 }
             }
 
-            Label finalHeader = new Label("=== FINAL GROUP ===");
+            Label finalHeader = new Label("=== FINAL ===");
             finalHeader.setStyle("-fx-font-weight: bold; -fx-padding: 8 0 0 0;");
             container.getChildren().add(finalHeader);
 

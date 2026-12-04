@@ -147,6 +147,7 @@ public class fuelRunSim {// extends Application {
         System.out.println("\nFinal completed successfully and added to database!");
     }
 
+    // C: Original version of the display simulation
     public void displaySimResults() {
         System.out.println("\n--- PREVIOUS FUEL SIMULATION RESULTS ---");
         if (db.getPrelimStates().isEmpty()) {

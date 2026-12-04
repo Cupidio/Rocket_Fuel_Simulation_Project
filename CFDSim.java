@@ -1,3 +1,4 @@
+
 /*
  * References:
  *   [Sutton]   G. P. Sutton and O. Biblarz, Rocket Propulsion Elements, 9th ed., Wiley, 2017.
@@ -16,7 +17,7 @@ import java.util.Locale;
 
 public class CFDSim {
 
-    private static final double STARTUP_DURATION  = 0.03; // [sec.]
+    private static final double STARTUP_DURATION = 0.03; // [sec.]
     private static final double BURNOUT_DEPLETION = 0.999;
     private static final String CSV_HEADER = "Burn Time [s], Max Pressure [kPa], Min Temperature [K], "
             + "Max Temperature [K], Net Mass Flow [kg/s], Thrust [N], Burn Area [m^2]";
@@ -34,7 +35,7 @@ public class CFDSim {
     private double massExhaustedAtLastReport;
 
     public CFDSim(Propellant propellant, Nozzle nozzle, MotorGeometry geometry, double altitude,
-                  double axialCellSize, double radialCellSize, double reportInterval, double timeAcceleration) {
+            double axialCellSize, double radialCellSize, double reportInterval, double timeAcceleration) {
         if (!propellant.isComplete()) {
             throw new IllegalArgumentException("Propellant is missing one or more values");
         }
@@ -44,16 +45,16 @@ public class CFDSim {
         if (nozzle.getThroatRadius() >= geometry.getCaseRadius()) {
             throw new IllegalArgumentException("Throat radius must be smaller than case radius");
         }
-        this.propellant       = propellant;
-        this.nozzle           = nozzle;
-        this.reportInterval   = InputCheck.requirePositive("Report interval", reportInterval);
+        this.propellant = propellant;
+        this.nozzle = nozzle;
+        this.reportInterval = InputCheck.requirePositive("Report interval", reportInterval);
         this.timeAcceleration = InputCheck.requirePositive("Time acceleration", timeAcceleration);
-        this.ambientPressure  = StandardAtmosphere.pressureAt(altitude);
+        this.ambientPressure = StandardAtmosphere.pressureAt(altitude);
         double ambientTemperature = StandardAtmosphere.temperatureAt(altitude);
 
-        grid     = new Grid(geometry, nozzle, axialCellSize, radialCellSize);
-        state    = new CFDState(grid, propellant, ambientPressure, ambientTemperature);
-        solver   = new ChamberSolver(grid, state, propellant, nozzle, ambientPressure, ambientTemperature);
+        grid = new Grid(geometry, nozzle, axialCellSize, radialCellSize);
+        state = new CFDState(grid, propellant, ambientPressure, ambientTemperature);
+        solver = new ChamberSolver(grid, state, propellant, nozzle, ambientPressure, ambientTemperature);
         renderer = new FieldRenderer(grid, state);
     }
 
@@ -110,7 +111,7 @@ public class CFDSim {
         for (int cell = 0; cell < grid.getTotalCellCount(); cell++) {
             if (state.isGas(cell)) {
                 double temperature = propellant.temperature(state.pressure[cell], state.density[cell]);
-                maxPressure    = Math.max(maxPressure, state.pressure[cell]);
+                maxPressure = Math.max(maxPressure, state.pressure[cell]);
                 minTemperature = Math.min(minTemperature, temperature);
                 maxTemperature = Math.max(maxTemperature, temperature);
             }
@@ -120,7 +121,7 @@ public class CFDSim {
         double massFlow = (massExhausted - massExhaustedAtLastReport) / flowTimeSinceReport;
         massExhaustedAtLastReport = massExhausted;
 
-        // p_c = m_dot * c* / A_t   [Sutton 3.3]
+        // p_c = m_dot * c* / A_t [Sutton 3.3]
         double chamberPressure = massFlow * propellant.getCharacteristicVelocity() / grid.getGridThroatArea();
         double thrust = nozzle.thrust(massFlow, chamberPressure, propellant, ambientPressure);
 
@@ -166,7 +167,7 @@ public class CFDSim {
             double timeAcceleration = 25;
 
             CFDSim sim = new CFDSim(propellant, nozzle, geometry, altitude,
-                                    axialCellSize, radialCellSize, reportInterval, timeAcceleration);
+                    axialCellSize, radialCellSize, reportInterval, timeAcceleration);
             sim.run("combustorResults.csv");
         } catch (IllegalArgumentException e) {
             System.out.println("Input error: " + e.getMessage());

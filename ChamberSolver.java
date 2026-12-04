@@ -3,11 +3,11 @@ import java.util.Arrays;
 public class ChamberSolver {
 
     private static final double COURANT_NUMBER = 0.4;
-    private static final double MIN_PRESSURE   = 1e3; // [Pa]
-    private static final double MIN_DENSITY    = 1e-3; // [kg/m^3]
+    private static final double MIN_PRESSURE = 1e3; // [Pa]
+    private static final double MIN_DENSITY = 1e-3; // [kg/m^3]
 
-    private static final int[] AXIAL_STEP  = {-1, 1, 0, 0};
-    private static final int[] RADIAL_STEP = {0, 0, -1, 1};
+    private static final int[] AXIAL_STEP = { -1, 1, 0, 0 };
+    private static final int[] RADIAL_STEP = { 0, 0, -1, 1 };
 
     private final Grid grid;
     private final CFDState state;
@@ -29,7 +29,7 @@ public class ChamberSolver {
     private double totalMassExhausted; // [kg]
 
     public ChamberSolver(Grid grid, CFDState state, Propellant propellant, Nozzle nozzle,
-                         double ambientPressure, double ambientTemperature) {
+            double ambientPressure, double ambientTemperature) {
         this.grid = grid;
         this.state = state;
         this.propellant = propellant;
@@ -39,11 +39,11 @@ public class ChamberSolver {
         this.riemann = new RiemannSolver(propellant.getSpecificHeatRatio());
 
         int cellCount = grid.getTotalCellCount();
-        injectedMass   = new double[cellCount];
+        injectedMass = new double[cellCount];
         burnedFraction = new double[cellCount];
-        residual       = new double[4 * cellCount];
-        justOpened     = new boolean[cellCount];
-        openedCells    = new int[cellCount];
+        residual = new double[4 * cellCount];
+        justOpened = new boolean[cellCount];
+        openedCells = new int[cellCount];
     }
 
     public double step(double timeAcceleration) {
@@ -55,7 +55,7 @@ public class ChamberSolver {
         return timeStep;
     }
 
-    // CFL condition: dt = C / max[(|u| + a)/dz + (|v| + a)/dr]   [CFL], [Toro Ch. 6]
+    // CFL condition: dt = C / max[(|u| + a)/dz + (|v| + a)/dr] [CFL], [Toro Ch. 6]
     public double updatePrimitives() {
         double maxSignalRate = 1e-30;
         for (int cell = 0; cell < grid.getTotalCellCount(); cell++) {
@@ -65,21 +65,21 @@ public class ChamberSolver {
             setPrimitives(cell);
             double sound = propellant.soundSpeed(state.pressure[cell], state.density[cell]);
             double signalRate = (Math.abs(state.axialVelocity[cell]) + sound) / grid.getAxialCellSize()
-                              + (Math.abs(state.radialVelocity[cell]) + sound) / grid.getRadialCellSize();
+                    + (Math.abs(state.radialVelocity[cell]) + sound) / grid.getRadialCellSize();
             maxSignalRate = Math.max(maxSignalRate, signalRate);
         }
         return COURANT_NUMBER / maxSignalRate;
     }
 
     private void setPrimitives(int cell) {
-        state.axialVelocity[cell]  = state.axialMomentum[cell] / state.density[cell];
+        state.axialVelocity[cell] = state.axialMomentum[cell] / state.density[cell];
         state.radialVelocity[cell] = state.radialMomentum[cell] / state.density[cell];
         double pressure = propellant.pressure(state.density[cell], state.axialMomentum[cell],
-                                              state.radialMomentum[cell], state.totalEnergy[cell]);
+                state.radialMomentum[cell], state.totalEnergy[cell]);
         state.pressure[cell] = Math.max(pressure, MIN_PRESSURE);
     }
 
-    // Gas produced: m_dot = rho_p A_b r   [Sutton 12.1]
+    // Gas produced: m_dot = rho_p A_b r [Sutton 12.1]
     private void burnPropellant(double timeStep, double timeAcceleration) {
         Arrays.fill(injectedMass, 0);
         Arrays.fill(burnedFraction, 0);
@@ -115,7 +115,8 @@ public class ChamberSolver {
                                 : innerSq + fraction * (outerSq - innerSq);
                         area = 2 * Math.PI * Math.sqrt(surfaceRadiusSq) * grid.getAxialCellSize();
                     }
-                    faceVolume[burningFaces] = propellant.burnRate(state.pressure[neighbour]) * area * timeStep * timeAcceleration;
+                    faceVolume[burningFaces] = propellant.burnRate(state.pressure[neighbour]) * area * timeStep
+                            * timeAcceleration;
                     faceNeighbour[burningFaces] = neighbour;
                     burningFaces++;
                     burnArea += area;
@@ -131,32 +132,36 @@ public class ChamberSolver {
                 double cellVolume = grid.getCellVolume(j);
                 double scale = Math.min(1.0, fraction * cellVolume / wantedVolume);
                 for (int f = 0; f < burningFaces; f++) {
-                    injectedMass[faceNeighbour[f]] += propellant.getDensity() * faceVolume[f] * scale / timeAcceleration;
+                    injectedMass[faceNeighbour[f]] += propellant.getDensity() * faceVolume[f] * scale
+                            / timeAcceleration;
                 }
                 burnedFraction[cell] = wantedVolume * scale / cellVolume;
             }
         }
     }
 
-    // Finite-volume form: V dU/dt = -sum(F A) + sources   [LeVeque Ch. 4], [Toro Ch. 6]
+    // Finite-volume form: V dU/dt = -sum(F A) + sources [LeVeque Ch. 4], [Toro Ch.
+    // 6]
     private void computeFluxes(double timeStep) {
         Arrays.fill(residual, 0);
-        int axialCount  = grid.getAxialCellCount();
+        int axialCount = grid.getAxialCellCount();
         int radialCount = grid.getRadialCellCount();
         double[] f = riemann.flux;
 
         for (int i = 0; i <= axialCount; i++) {
             for (int j = 0; j < radialCount; j++) {
                 double area = grid.getAxialFaceArea(j);
-                int left  = i > 0 ? grid.cellIndex(i - 1, j) : -1;
+                int left = i > 0 ? grid.cellIndex(i - 1, j) : -1;
                 int right = i < axialCount ? grid.cellIndex(i, j) : -1;
-                boolean leftIsGas  = left >= 0 && state.isGas(left);
+                boolean leftIsGas = left >= 0 && state.isGas(left);
                 boolean rightIsGas = right >= 0 && state.isGas(right);
 
                 if (leftIsGas && rightIsGas) {
-                    riemann.hllc(state.density[left], state.axialVelocity[left], state.radialVelocity[left], state.pressure[left],
-                                 state.density[right], state.axialVelocity[right], state.radialVelocity[right], state.pressure[right]);
-                    addFlux(left,  -1, area, f[0], f[1], f[2], f[3]);
+                    riemann.hllc(state.density[left], state.axialVelocity[left], state.radialVelocity[left],
+                            state.pressure[left],
+                            state.density[right], state.axialVelocity[right], state.radialVelocity[right],
+                            state.pressure[right]);
+                    addFlux(left, -1, area, f[0], f[1], f[2], f[3]);
                     addFlux(right, +1, area, f[0], f[1], f[2], f[3]);
                 } else if (leftIsGas && i == axialCount && j < grid.getThroatCellCount()) {
                     exhaustThroughThroat(left, j, area, timeStep);
@@ -177,8 +182,10 @@ public class ChamberSolver {
                 boolean outerIsGas = outer >= 0 && state.isGas(outer);
 
                 if (innerIsGas && outerIsGas) {
-                    riemann.hllc(state.density[inner], state.radialVelocity[inner], state.axialVelocity[inner], state.pressure[inner],
-                                 state.density[outer], state.radialVelocity[outer], state.axialVelocity[outer], state.pressure[outer]);
+                    riemann.hllc(state.density[inner], state.radialVelocity[inner], state.axialVelocity[inner],
+                            state.pressure[inner],
+                            state.density[outer], state.radialVelocity[outer], state.axialVelocity[outer],
+                            state.pressure[outer]);
                     addFlux(inner, -1, area, f[0], f[2], f[1], f[3]);
                     addFlux(outer, +1, area, f[0], f[2], f[1], f[3]);
                 } else if (innerIsGas) {
@@ -191,8 +198,8 @@ public class ChamberSolver {
     }
 
     private void addFlux(int cell, double sign, double area,
-                         double mass, double axialMomentum, double radialMomentum, double energy) {
-        residual[4 * cell]     += sign * mass * area;
+            double mass, double axialMomentum, double radialMomentum, double energy) {
+        residual[4 * cell] += sign * mass * area;
         residual[4 * cell + 1] += sign * axialMomentum * area;
         residual[4 * cell + 2] += sign * radialMomentum * area;
         residual[4 * cell + 3] += sign * energy * area;
@@ -200,15 +207,16 @@ public class ChamberSolver {
 
     private void exhaustThroughThroat(int cell, int j, double area, double timeStep) {
         double pressure = state.pressure[cell];
-        double density  = state.density[cell];
+        double density = state.density[cell];
         double u = state.axialVelocity[cell];
         double v = state.radialVelocity[cell];
-        double k  = propellant.getSpecificHeatRatio();
+        double k = propellant.getSpecificHeatRatio();
         double cp = propellant.getSpecificHeatCp();
 
         double temperature = propellant.temperature(pressure, density);
         double velocityToNozzle = Math.max(u, 0);
-        // Stagnation state: T0 = T + u^2/(2 cp),  p0 = p (T0/T)^(k/(k-1))   [Anderson Ch. 3], [Sutton 3.2]
+        // Stagnation state: T0 = T + u^2/(2 cp), p0 = p (T0/T)^(k/(k-1)) [Anderson Ch.
+        // 3], [Sutton 3.2]
         double stagnationTemperature = temperature + 0.5 * velocityToNozzle * velocityToNozzle / cp;
         double stagnationPressure = pressure * Math.pow(stagnationTemperature / temperature, k / (k - 1));
 
@@ -232,19 +240,19 @@ public class ChamberSolver {
             }
             int j = cell % grid.getRadialCellCount();
             residual[4 * cell + 2] += state.pressure[cell] * ringSourceFactor;
-            residual[4 * cell]     += injectedMass[cell] / timeStep;
+            residual[4 * cell] += injectedMass[cell] / timeStep;
             residual[4 * cell + 3] += injectedMass[cell] / timeStep * injectedEnthalpy;
 
-            // Forward-Euler update U_new = U + dt/V * residual   [LeVeque Ch. 4]
+            // Forward-Euler update U_new = U + dt/V * residual [LeVeque Ch. 4]
             double scale = timeStep / grid.getCellVolume(j);
-            state.density[cell]        += scale * residual[4 * cell];
-            state.axialMomentum[cell]  += scale * residual[4 * cell + 1];
+            state.density[cell] += scale * residual[4 * cell];
+            state.axialMomentum[cell] += scale * residual[4 * cell + 1];
             state.radialMomentum[cell] += scale * residual[4 * cell + 2];
-            state.totalEnergy[cell]    += scale * residual[4 * cell + 3];
+            state.totalEnergy[cell] += scale * residual[4 * cell + 3];
 
             state.density[cell] = Math.max(state.density[cell], MIN_DENSITY);
             double kineticEnergy = 0.5 * (state.axialMomentum[cell] * state.axialMomentum[cell]
-                                        + state.radialMomentum[cell] * state.radialMomentum[cell]) / state.density[cell];
+                    + state.radialMomentum[cell] * state.radialMomentum[cell]) / state.density[cell];
             state.totalEnergy[cell] = Math.max(state.totalEnergy[cell], kineticEnergy + minInternalEnergy);
         }
     }
@@ -300,23 +308,28 @@ public class ChamberSolver {
             }
             int neighbour = grid.cellIndex(ni, nj);
             if (state.isGas(neighbour) && !justOpened[neighbour]) {
-                density        += state.density[neighbour];
-                axialMomentum  += state.axialMomentum[neighbour];
+                density += state.density[neighbour];
+                axialMomentum += state.axialMomentum[neighbour];
                 radialMomentum += state.radialMomentum[neighbour];
-                energy         += state.totalEnergy[neighbour];
+                energy += state.totalEnergy[neighbour];
                 count++;
             }
         }
         if (count > 0) {
-            state.density[cell]        = density / count;
-            state.axialMomentum[cell]  = axialMomentum / count;
+            state.density[cell] = density / count;
+            state.axialMomentum[cell] = axialMomentum / count;
             state.radialMomentum[cell] = radialMomentum / count;
-            state.totalEnergy[cell]    = energy / count;
+            state.totalEnergy[cell] = energy / count;
             justOpened[cell] = false;
             setPrimitives(cell);
         }
     }
 
-    public double getBurnArea()          { return burnArea; }
-    public double getTotalMassExhausted() { return totalMassExhausted; }
+    public double getBurnArea() {
+        return burnArea;
+    }
+
+    public double getTotalMassExhausted() {
+        return totalMassExhausted;
+    }
 }

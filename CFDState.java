@@ -18,14 +18,14 @@ public class CFDState {
 
     public CFDState(Grid grid, Propellant propellant, double ambientPressure, double ambientTemperature) {
         int cellCount = grid.getTotalCellCount();
-        density            = new double[cellCount];
-        axialMomentum      = new double[cellCount];
-        radialMomentum     = new double[cellCount];
-        totalEnergy        = new double[cellCount];
+        density = new double[cellCount];
+        axialMomentum = new double[cellCount];
+        radialMomentum = new double[cellCount];
+        totalEnergy = new double[cellCount];
         propellantFraction = new double[cellCount];
-        pressure           = new double[cellCount];
-        axialVelocity      = new double[cellCount];
-        radialVelocity     = new double[cellCount];
+        pressure = new double[cellCount];
+        axialVelocity = new double[cellCount];
+        radialVelocity = new double[cellCount];
 
         double ambientDensity = propellant.gasDensity(ambientPressure, ambientTemperature);
         Arrays.fill(density, ambientDensity);

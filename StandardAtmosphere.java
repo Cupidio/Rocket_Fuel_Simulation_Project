@@ -1,3 +1,4 @@
+//US Standard Atmo NASA 1976
 public class StandardAtmosphere {
     private static final double P0 = 101325.0; // Sea level standard pressure (Pa)
     private static final double T0 = 288.15; // Sea level standard temperature (K)
@@ -28,7 +29,7 @@ public class StandardAtmosphere {
         }
         return T0 + L * altitude;
     }
-    
+
     public static double altitudeForPressure(double pressure) {
         if (pressure > P0) {
             return Double.NaN;

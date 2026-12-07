@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Scanner;
 import java.util.Set;
@@ -81,11 +82,13 @@ public class GUI_Test_JavaFX extends Application {
     // C: Menu option 1: Start Simulation
     private void startSim() {
 
-        // C: Got examples of the values
+        // C: Got examples of the suggested values form google/gemini
         Label heading = new Label("Enter Simulation Parameters");
         heading.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
 
-        TextField idField = field("Simulation ID (whole number, next unused: " + nextSimId() + ")");
+        // C: Removed the ID functionality
+        // TextField idField = field("Simulation ID (whole number, next unused: " +
+        // nextSimId() + ")");
         // Nozzle and ambient conditions (example values work together as one set)
         TextField entranceField = field("Nozzle Entrance Area (m^2, e.g., 0.15)");
         TextField throatField = field("Nozzle Throat Area (m^2, e.g., 0.05)");
@@ -106,19 +109,19 @@ public class GUI_Test_JavaFX extends Application {
         GridPane form = new GridPane();
         form.setHgap(10);
         form.setVgap(8);
-        addRow(form, 0, "Simulation ID", idField);
-        addRow(form, 1, "Entrance Area", entranceField);
-        addRow(form, 2, "Throat Area", throatField);
-        addRow(form, 3, "Exit Area", exitField);
-        addRow(form, 4, "Ambient Pressure", ambientField);
-        addRow(form, 5, "Propellant Name", nameField);
-        addRow(form, 6, "Burning Area", burningAreaField);
-        addRow(form, 7, "Density", densityField);
-        addRow(form, 8, "Burn Rate Coeff. a", burnRateField);
-        addRow(form, 9, "Pressure Exponent n", exponentField);
-        addRow(form, 10, "Specific Heat Ratio", gammaField);
-        addRow(form, 11, "Flame Temperature", flameTempField);
-        addRow(form, 12, "Gas Constant R", gasConstantField);
+        // addRow(form, 0, "Simulation ID", idField); C: Removed the ID functionality
+        addRow(form, 0, "Entrance Area", entranceField);
+        addRow(form, 1, "Throat Area", throatField);
+        addRow(form, 2, "Exit Area", exitField);
+        addRow(form, 3, "Ambient Pressure", ambientField);
+        addRow(form, 4, "Propellant Name", nameField);
+        addRow(form, 5, "Burning Area", burningAreaField);
+        addRow(form, 6, "Density", densityField);
+        addRow(form, 7, "Burn Rate Coeff. a", burnRateField);
+        addRow(form, 8, "Pressure Exponent n", exponentField);
+        addRow(form, 9, "Specific Heat Ratio", gammaField);
+        addRow(form, 10, "Flame Temperature", flameTempField);
+        addRow(form, 11, "Gas Constant R", gasConstantField);
         // ===== AI-assisted (Claude) END =====
 
         Button enterValueButton = new Button("Confirm Values");
@@ -128,11 +131,11 @@ public class GUI_Test_JavaFX extends Application {
 
         backButton.setOnAction(e -> showMenu());
 
-        // C: To avoid the glitch when calculating, we used a try statement
+        // C: To avoid the glitch when calculating, used a try statement
         enterValueButton.setOnAction(e -> {
             try {
                 // Check the ID first so a duplicate is caught before anything runs
-                int id = readId(idField);
+                int id = nextSimId();// readId(idField);
 
                 double entranceArea = readNumber(entranceField, "Entrance Area");
                 double throatArea = readNumber(throatField, "Throat Area");
@@ -158,8 +161,11 @@ public class GUI_Test_JavaFX extends Application {
                 db.addPrelim(prelim);
 
                 // Clear the ID so the next run needs a new one, and suggest the next free ID
-                idField.setText("");
-                idField.setPromptText("Simulation ID (whole number, next unused: " + nextSimId() + ")");
+                /*
+                 * idField.setText("");
+                 * idField.setPromptText("Simulation ID (whole number, next unused: " +
+                 * nextSimId() + ")");
+                 */
 
                 // Final (CFD) results are added by the CFD section once it's built
 
@@ -217,28 +223,6 @@ public class GUI_Test_JavaFX extends Application {
         } catch (NumberFormatException ex) {
             throw new IllegalArgumentException(name + " must be a number, but was \"" + text + "\"");
         }
-    }
-
-    // Reads the simulation ID: must be a positive whole number not already used
-    // by another simulation
-    private int readId(TextField f) {
-        String text = f.getText().trim();
-        if (text.isEmpty()) {
-            throw new IllegalArgumentException("Simulation ID is empty");
-        }
-        int id;
-        try {
-            id = Integer.parseInt(text);
-        } catch (NumberFormatException ex) {
-            throw new IllegalArgumentException("Simulation ID must be a whole number, but was \"" + text + "\"");
-        }
-        if (id <= 0) {
-            throw new IllegalArgumentException("Simulation ID must be positive, but was " + id);
-        }
-        if (db.findPrelimByID(String.valueOf(id)) != null) {
-            throw new IllegalArgumentException("A simulation with ID " + id + " already exists. Enter a different ID.");
-        }
-        return id;
     }
 
     // Next unused simulation ID (one more than the highest ID in the database)
@@ -341,6 +325,17 @@ public class GUI_Test_JavaFX extends Application {
                     idGroup.getChildren().add(new Label("  Final:  None"));
                 }
 
+                boolean foundCFD = false;
+                for (CFDStateRecord c : db.getCFDStates()) {
+                    if (c.getId() == id) {
+                        idGroup.getChildren().add(new Label("  CFD States:  " + formatCFD(c)));
+                        foundCFD = true;
+                    }
+                }
+                if (!foundCFD) {
+                    idGroup.getChildren().add(new Label("  CFD States:  None"));
+                }
+
                 container.getChildren().add(idGroup);
             }
         } else {
@@ -366,6 +361,18 @@ public class GUI_Test_JavaFX extends Application {
             } else {
                 for (Final f : db.getFinalStates()) {
                     container.getChildren().add(new Label(formatFinal(f)));
+                }
+            }
+
+            Label CFDHeader = new Label("=== CFD STATES ===");
+            CFDHeader.setStyle("-fx-font-weight: bold; -fx-padding: 8 0 0 0;");
+            container.getChildren().add(CFDHeader);
+
+            if (db.getCFDStates().isEmpty()) {
+                container.getChildren().add(new Label("No CFD State records."));
+            } else {
+                for (CFDStateRecord c : db.getCFDStates()) {
+                    container.getChildren().add(new Label(formatCFD(c)));
                 }
             }
         }
@@ -402,6 +409,13 @@ public class GUI_Test_JavaFX extends Application {
         return String.format(
                 "ID: %d | S1: %.2f | S2: %.2f | S3: %.2f | S4: %.2f | S5: %.2f",
                 f.getId(), f.getStateOne(), f.getStateTwo(), f.getStateThree(), f.getStateFour(), f.getStateFive());
+    }
+
+    private String formatCFD(CFDStateRecord c) {
+        return String.format(Locale.US,
+                "ID: %d | t: %.4fs | Pmax: %.0f kPa | Tmin: %.0f K | Tmax: %.0f K | mDot: %.3f kg/s | F: %.0f N | Ab: %.4f m^2",
+                c.getId(), c.getBurnTimeSec(), c.getMaxPressureKpa(), c.getMinTempK(),
+                c.getMaxTempK(), c.getNetMassFlowKgPerSec(), c.getThrustN(), c.getBurnAreaM2());
     }
 
     // Reads the same CSV format fuelRunSim saves:

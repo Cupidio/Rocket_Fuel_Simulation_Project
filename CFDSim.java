@@ -53,7 +53,7 @@ public class CFDSim {
         double ambientTemperature = StandardAtmosphere.temperatureAt(altitude);
 
         grid = new Grid(geometry, nozzle, axialCellSize, radialCellSize);
-        state = new CFDState(grid, propellant, ambientPressure, ambientTemperature);
+        state = new CFDState(0, grid, propellant, ambientPressure, ambientTemperature);
         solver = new ChamberSolver(grid, state, propellant, nozzle, ambientPressure, ambientTemperature);
         renderer = new FieldRenderer(grid, state);
     }

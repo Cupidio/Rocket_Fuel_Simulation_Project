@@ -15,8 +15,10 @@ public class CFDState {
 
     public double propellantVolume; // [m^3]
     public final double initialPropellantVolume; // [m^3]
+    public final int id;
 
-    public CFDState(Grid grid, Propellant propellant, double ambientPressure, double ambientTemperature) {
+    public CFDState(int id, Grid grid, Propellant propellant, double ambientPressure, double ambientTemperature) {
+        this.id = id;
         int cellCount = grid.getTotalCellCount();
         density = new double[cellCount];
         axialMomentum = new double[cellCount];
@@ -53,4 +55,26 @@ public class CFDState {
     public double getDepletion() {
         return 1.0 - propellantVolume / initialPropellantVolume;
     }
+
+    // C: Added getters just to get the CFD State to the Database file
+    public int getId() {
+        return id;
+    }
+
+    public double getPropellantVolume() {
+        return propellantVolume;
+    }
+
+    public double getInitialPropellantVolume() {
+        return initialPropellantVolume;
+    }
+
+    public double[] getPressue() {
+        return pressure;
+    }
+
+    public double[] getDensity() {
+        return density;
+    }
+
 }

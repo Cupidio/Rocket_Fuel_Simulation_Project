@@ -2,23 +2,19 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
-import java.util.Set;
 import javafx.application.Application;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
-import javafx.scene.control.ChoiceBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
@@ -85,7 +81,6 @@ public class GUI_Test_JavaFX extends Application {
         Label heading = new Label("Enter Simulation Parameters");
         heading.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
 
-        TextField idField = field("Simulation ID (whole number, next unused: " + nextSimId() + ")");
         // Nozzle and ambient conditions (example values work together as one set)
         TextField entranceField = field("Nozzle Entrance Area (m^2, e.g., 0.15)");
         TextField throatField = field("Nozzle Throat Area (m^2, e.g., 0.05)");
@@ -106,19 +101,18 @@ public class GUI_Test_JavaFX extends Application {
         GridPane form = new GridPane();
         form.setHgap(10);
         form.setVgap(8);
-        addRow(form, 0, "Simulation ID", idField);
-        addRow(form, 1, "Entrance Area", entranceField);
-        addRow(form, 2, "Throat Area", throatField);
-        addRow(form, 3, "Exit Area", exitField);
-        addRow(form, 4, "Ambient Pressure", ambientField);
-        addRow(form, 5, "Propellant Name", nameField);
-        addRow(form, 6, "Burning Area", burningAreaField);
-        addRow(form, 7, "Density", densityField);
-        addRow(form, 8, "Burn Rate Coeff. a", burnRateField);
-        addRow(form, 9, "Pressure Exponent n", exponentField);
-        addRow(form, 10, "Specific Heat Ratio", gammaField);
-        addRow(form, 11, "Flame Temperature", flameTempField);
-        addRow(form, 12, "Gas Constant R", gasConstantField);
+        addRow(form, 0, "Entrance Area", entranceField);
+        addRow(form, 1, "Throat Area", throatField);
+        addRow(form, 2, "Exit Area", exitField);
+        addRow(form, 3, "Ambient Pressure", ambientField);
+        addRow(form, 4, "Propellant Name", nameField);
+        addRow(form, 5, "Burning Area", burningAreaField);
+        addRow(form, 6, "Density", densityField);
+        addRow(form, 7, "Burn Rate Coeff. a", burnRateField);
+        addRow(form, 8, "Pressure Exponent n", exponentField);
+        addRow(form, 9, "Specific Heat Ratio", gammaField);
+        addRow(form, 10, "Flame Temperature", flameTempField);
+        addRow(form, 11, "Gas Constant R", gasConstantField);
         // ===== AI-assisted (Claude) END =====
 
         Button enterValueButton = new Button("Confirm Values");
@@ -131,9 +125,6 @@ public class GUI_Test_JavaFX extends Application {
         // C: To avoid the glitch when calculating, we used a try statement
         enterValueButton.setOnAction(e -> {
             try {
-                // Check the ID first so a duplicate is caught before anything runs
-                int id = readId(idField);
-
                 double entranceArea = readNumber(entranceField, "Entrance Area");
                 double throatArea = readNumber(throatField, "Throat Area");
                 double exitArea = readNumber(exitField, "Exit Area");
@@ -154,12 +145,8 @@ public class GUI_Test_JavaFX extends Application {
                 Propellant propellant = new Propellant(name, burningArea, density, burnRate, exponent,
                         gamma, flameTemp, gasConstant);
 
-                Prelim prelim = new Prelim(id, propellant, nozzle, ambPressure);
+                Prelim prelim = new Prelim(propellant, nozzle, ambPressure);
                 db.addPrelim(prelim);
-
-                // Clear the ID so the next run needs a new one, and suggest the next free ID
-                idField.setText("");
-                idField.setPromptText("Simulation ID (whole number, next unused: " + nextSimId() + ")");
 
                 // Final (CFD) results are added by the CFD section once it's built
 
@@ -167,8 +154,8 @@ public class GUI_Test_JavaFX extends Application {
                 ThrustData performance = est.getPerformanceData();
                 statusLabel.setStyle("-fx-text-fill: darkgreen;");
                 statusLabel.setText(String.format(
-                        "Case #%d added to the database: %s | Chamber pressure %,.0f Pa | Thrust %,.0f N | Isp %.1f s",
-                        id, est.getRegime(), est.getChamberPressure(), performance.getThrustForce(),
+                        "Simulation added to the database: %s | Chamber pressure %,.0f Pa | Thrust %,.0f N | Isp %.1f s",
+                        est.getRegime(), est.getChamberPressure(), performance.getThrustForce(),
                         performance.getIsp()));
 
                 // C: E was already used Et was used instead/ used google&gemini to find a way
@@ -219,53 +206,9 @@ public class GUI_Test_JavaFX extends Application {
         }
     }
 
-    // Reads the simulation ID: must be a positive whole number not already used
-    // by another simulation
-    private int readId(TextField f) {
-        String text = f.getText().trim();
-        if (text.isEmpty()) {
-            throw new IllegalArgumentException("Simulation ID is empty");
-        }
-        int id;
-        try {
-            id = Integer.parseInt(text);
-        } catch (NumberFormatException ex) {
-            throw new IllegalArgumentException("Simulation ID must be a whole number, but was \"" + text + "\"");
-        }
-        if (id <= 0) {
-            throw new IllegalArgumentException("Simulation ID must be positive, but was " + id);
-        }
-        if (db.findPrelimByID(String.valueOf(id)) != null) {
-            throw new IllegalArgumentException("A simulation with ID " + id + " already exists. Enter a different ID.");
-        }
-        return id;
-    }
-
-    // Next unused simulation ID (one more than the highest ID in the database)
-    private int nextSimId() {
-        int max = 0;
-        for (Prelim p : db.getPrelimStates()) {
-            max = Math.max(max, p.getId());
-        }
-        for (Final f : db.getFinalStates()) {
-            max = Math.max(max, f.getId());
-        }
-        return max + 1;
-    }
-
     private void showResults() {
         Label heading = new Label("Previous Simulation Results");
         heading.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
-
-        // C: Gives the choice option functionality/ allowing you to choose between the
-        // grouping by id or prelim and final
-        Label viewLabel = new Label("Display View:");
-        ChoiceBox<String> viewSelector = new ChoiceBox<>();
-        viewSelector.getItems().addAll("Grouped by ID", "Separated by Group (Prelim / Final)");
-        viewSelector.setValue("Grouped by ID");
-
-        HBox selectorBar = new HBox(10, viewLabel, viewSelector);
-        selectorBar.setAlignment(Pos.CENTER);
 
         VBox resultsContainer = new VBox(10);
         resultsContainer.setPadding(new Insets(10));
@@ -276,21 +219,18 @@ public class GUI_Test_JavaFX extends Application {
         scrollPane.setFitToWidth(true);
         scrollPane.setPrefHeight(450); // AI-assisted (Claude)
 
-        populateResultsContainer(resultsContainer, viewSelector.getValue());
-        viewSelector.getSelectionModel().selectedItemProperty().addListener(
-                (obs, oldVal, newVal) -> populateResultsContainer(resultsContainer, newVal));
+        populateResultsContainer(resultsContainer);
 
         Button backButton = new Button("Back to Menu");
         backButton.setOnAction(e -> showMenu());
 
-        VBox wrapper = new VBox(12, heading, selectorBar, scrollPane, backButton);
+        VBox wrapper = new VBox(12, heading, scrollPane, backButton);
         wrapper.setAlignment(Pos.CENTER);
         rootLayout.setCenter(wrapper);
     }
 
-    // C: Function to help seperate the different groups with the two different
-    // methods
-    private void populateResultsContainer(VBox container, String mode) {
+    // C: Function to help seperate the different groups (Prelim and Final)
+    private void populateResultsContainer(VBox container) {
         // C: Functionality similar to what I use for my mobile application/ helps to
         // contain the groups in individual boxes
         container.getChildren().clear();
@@ -300,73 +240,31 @@ public class GUI_Test_JavaFX extends Application {
             return;
         }
 
-        if ("Grouped by ID".equals(mode)) {
-            Set<Integer> allIds = new LinkedHashSet<>();
-            for (Prelim p : db.getPrelimStates()) {
-                allIds.add(p.getId());
-            }
-            for (Final f : db.getFinalStates()) {
-                allIds.add(f.getId());
-            }
+        Label prelimHeader = new Label("=== PRELIM ===");
+        prelimHeader.setStyle("-fx-font-weight: bold;");
+        container.getChildren().add(prelimHeader);
 
-            for (int id : allIds) {
-                VBox idGroup = new VBox(4);
-                idGroup.setPadding(new Insets(8));
-                idGroup.setStyle("-fx-border-color: #cbd5e1; -fx-border-radius: 4; -fx-background-color: #f8fafc;");
-
-                Label idTitle = new Label("Simulation ID: " + id);
-                idTitle.setStyle("-fx-font-weight: bold;");
-                idGroup.getChildren().add(idTitle);
-
-                boolean foundPrelim = false;
-                for (Prelim p : db.getPrelimStates()) {
-                    if (p.getId() == id) {
-                        idGroup.getChildren().add(new Label("  Prelim:")); // AI-assisted (Claude)
-                        idGroup.getChildren().add(prelimTable(p)); // AI-assisted (Claude)
-                        foundPrelim = true;
-                    }
-                }
-                if (!foundPrelim) {
-                    idGroup.getChildren().add(new Label("  Prelim: None"));
-                }
-
-                boolean foundFinal = false;
-                for (Final f : db.getFinalStates()) {
-                    if (f.getId() == id) {
-                        idGroup.getChildren().add(new Label("  Final:  " + formatFinal(f)));
-                        foundFinal = true;
-                    }
-                }
-                if (!foundFinal) {
-                    idGroup.getChildren().add(new Label("  Final:  None"));
-                }
-
-                container.getChildren().add(idGroup);
-            }
+        if (db.getPrelimStates().isEmpty()) {
+            container.getChildren().add(new Label("No Prelim records."));
         } else {
-            Label prelimHeader = new Label("=== PRELIM ===");
-            prelimHeader.setStyle("-fx-font-weight: bold;");
-            container.getChildren().add(prelimHeader);
-
-            if (db.getPrelimStates().isEmpty()) {
-                container.getChildren().add(new Label("No Prelim records."));
-            } else {
-                for (Prelim p : db.getPrelimStates()) {
-                    container.getChildren().add(new Label("Simulation ID: " + p.getId())); // AI-assisted (Claude)
-                    container.getChildren().add(prelimTable(p)); // AI-assisted (Claude)
-                }
+            // Prelims have no ID, so number them in the order they were added
+            int run = 1;
+            for (Prelim p : db.getPrelimStates()) {
+                container.getChildren().add(new Label("Prelim Run " + run)); // AI-assisted (Claude)
+                container.getChildren().add(prelimTable(p)); // AI-assisted (Claude)
+                run++;
             }
+        }
 
-            Label finalHeader = new Label("=== FINAL ===");
-            finalHeader.setStyle("-fx-font-weight: bold; -fx-padding: 8 0 0 0;");
-            container.getChildren().add(finalHeader);
+        Label finalHeader = new Label("=== FINAL ===");
+        finalHeader.setStyle("-fx-font-weight: bold; -fx-padding: 8 0 0 0;");
+        container.getChildren().add(finalHeader);
 
-            if (db.getFinalStates().isEmpty()) {
-                container.getChildren().add(new Label("No Final records."));
-            } else {
-                for (Final f : db.getFinalStates()) {
-                    container.getChildren().add(new Label(formatFinal(f)));
-                }
+        if (db.getFinalStates().isEmpty()) {
+            container.getChildren().add(new Label("No Final records."));
+        } else {
+            for (Final f : db.getFinalStates()) {
+                container.getChildren().add(new Label(formatFinal(f)));
             }
         }
     }
@@ -456,10 +354,11 @@ public class GUI_Test_JavaFX extends Application {
             System.out.println("CSV file not found (" + filename + "), starting with empty database.");
         }
 
-        // Then turn each group of rows into one Prelim
+        // Then turn each group of rows into one Prelim (the CSV id is only used to
+        // group the rows, the Prelim itself has no ID)
         for (int id : prelimRows.keySet()) {
             try {
-                db.addPrelim(buildPrelim(id, prelimRows.get(id)));
+                db.addPrelim(buildPrelim(prelimRows.get(id)));
             } catch (IllegalArgumentException ex) {
                 System.out.println("Skipping simulation " + id + ": bad value in the file");
             }
@@ -467,7 +366,7 @@ public class GUI_Test_JavaFX extends Application {
     }
 
     // Rebuilds one Prelim from its CSV rows (one row per stage)
-    private Prelim buildPrelim(int id, List<String[]> rows) {
+    private Prelim buildPrelim(List<String[]> rows) {
         FlowState[] states = new FlowState[rows.size()];
         double[] areas = new double[rows.size()];
         List<ThrustData> thrust = new ArrayList<>();
@@ -479,7 +378,7 @@ public class GUI_Test_JavaFX extends Application {
                 thrust.add(new ThrustData(p[2].trim(), num(p[9]), num(p[4]), num(p[10]), num(p[11])));
             }
         }
-        return new Prelim(id, states, areas, thrust.toArray(new ThrustData[0]));
+        return new Prelim(states, areas, thrust.toArray(new ThrustData[0]));
     }
 
     private double num(String s) {

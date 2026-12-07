@@ -19,7 +19,8 @@ public class Prelim {
 
     // Build a Prelim from results that already exist
     // so like if we load from saved data its stored here
-    // idk if we need it but it might be useful for the GUI to have a unique identifier for each simulation
+    // idk if we need it but it might be useful for the GUI to have a unique
+    // identifier for each simulation
     public Prelim(int id, FlowState[] flowStates, double[] stageAreas, ThrustData[] stageThrust) {
         if (flowStates.length != stageAreas.length) {
             throw new IllegalArgumentException("Need one area for every flow state");

@@ -1,10 +1,10 @@
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.util.ArrayList;  
-import java.util.LinkedHashMap;  
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.List;  
-import java.util.Map;  
+import java.util.List;
+import java.util.Map;
 import java.util.Scanner;
 import java.util.Set;
 import javafx.application.Application;
@@ -21,7 +21,6 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
-
 
 public class GUI_Test_JavaFX extends Application {
 
@@ -46,7 +45,7 @@ public class GUI_Test_JavaFX extends Application {
         this.rootLayout = new BorderPane();
         this.rootLayout.setStyle("-fx-background-color: lightblue; -fx-padding: 20;");
 
-        // Bigger window so the nozzle and propellant fields fit  // AI-assisted (Claude)
+        // Bigger window so the nozzle and propellant fields fit // AI-assisted (Claude)
         Scene scene = new Scene(rootLayout, 750, 650);
         primaryStage.setScene(scene);
         primaryStage.setTitle("Solid Fuel Combustion Simulation");
@@ -125,7 +124,7 @@ public class GUI_Test_JavaFX extends Application {
         Button enterValueButton = new Button("Confirm Values");
         Button backButton = new Button("Return");
         Label statusLabel = new Label();
-        statusLabel.setWrapText(true);  // AI-assisted (Claude)
+        statusLabel.setWrapText(true); // AI-assisted (Claude)
 
         backButton.setOnAction(e -> showMenu());
 
@@ -207,12 +206,7 @@ public class GUI_Test_JavaFX extends Application {
         form.add(f, 1, row);
     }
 
-<<<<<<< HEAD
-    // C: Reads a number from a field, naming the field if it's empty or not a
-    // number
-=======
     // Reads a number from a field, naming the field if it's empty or not a number
->>>>>>> b4d9f9a18c1eafcde82108867139994a2888c19b
     private double readNumber(TextField f, String name) {
         String text = f.getText().trim();
         if (text.isEmpty()) {
@@ -280,7 +274,7 @@ public class GUI_Test_JavaFX extends Application {
         // C: Scroll pane allows scrollign wihtin the option box
         ScrollPane scrollPane = new ScrollPane(resultsContainer);
         scrollPane.setFitToWidth(true);
-        scrollPane.setPrefHeight(450);  // AI-assisted (Claude)
+        scrollPane.setPrefHeight(450); // AI-assisted (Claude)
 
         populateResultsContainer(resultsContainer, viewSelector.getValue());
         viewSelector.getSelectionModel().selectedItemProperty().addListener(
@@ -327,8 +321,8 @@ public class GUI_Test_JavaFX extends Application {
                 boolean foundPrelim = false;
                 for (Prelim p : db.getPrelimStates()) {
                     if (p.getId() == id) {
-                        idGroup.getChildren().add(new Label("  Prelim:"));  // AI-assisted (Claude)
-                        idGroup.getChildren().add(prelimTable(p));  // AI-assisted (Claude)
+                        idGroup.getChildren().add(new Label("  Prelim:")); // AI-assisted (Claude)
+                        idGroup.getChildren().add(prelimTable(p)); // AI-assisted (Claude)
                         foundPrelim = true;
                     }
                 }
@@ -358,8 +352,8 @@ public class GUI_Test_JavaFX extends Application {
                 container.getChildren().add(new Label("No Prelim records."));
             } else {
                 for (Prelim p : db.getPrelimStates()) {
-                    container.getChildren().add(new Label("Simulation ID: " + p.getId()));  // AI-assisted (Claude)
-                    container.getChildren().add(prelimTable(p));  // AI-assisted (Claude)
+                    container.getChildren().add(new Label("Simulation ID: " + p.getId())); // AI-assisted (Claude)
+                    container.getChildren().add(prelimTable(p)); // AI-assisted (Claude)
                 }
             }
 
@@ -425,15 +419,9 @@ public class GUI_Test_JavaFX extends Application {
                     continue;
                 }
 
-<<<<<<< HEAD
-                // Skip header rows (e.g., starting with "Burn Time [s]" or "ID")
-                String[] parts = line.split(",");
-                if (parts.length < 7) {
-=======
                 // -1 keeps the empty thrust columns at the end of a Prelim row
                 String[] parts = line.split(",", -1);
                 if (parts.length < 2) {
->>>>>>> b4d9f9a18c1eafcde82108867139994a2888c19b
                     continue;
                 }
 
@@ -461,7 +449,7 @@ public class GUI_Test_JavaFX extends Application {
                         db.addFinal(new Final(id, s1, s2, s3, s4, s5));
                     }
                 } catch (NumberFormatException rowEx) {
-                    System.out.println("Skipping non numeric or malformed CSV line: " + line);
+                    System.out.println("Skipping non-numeric or malformed CSV line: " + line);
                 }
             }
         } catch (FileNotFoundException e) {

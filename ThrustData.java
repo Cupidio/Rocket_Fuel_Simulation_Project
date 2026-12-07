@@ -11,15 +11,18 @@ public class ThrustData {
         this.isp = isp;
     }
 
-    public double getThrustForce() { 
-        return thrustForce; 
+    public double getThrustForce() {
+        return thrustForce;
     }
-    public double getExitPressure() { 
-        return exitPressure; 
+
+    public double getExitPressure() {
+        return exitPressure;
     }
-    public double getMassFlowRate() { 
-        return massFlowRate; 
+
+    public double getMassFlowRate() {
+        return massFlowRate;
     }
+
     public double getIsp() {
         return isp;
     }

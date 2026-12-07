@@ -180,20 +180,26 @@ public class StateEstimation {
 
     // C: Recomended to add the this method to make integration easier/ Had to make
     // static method
-    public static Prelim prelimCalc(int id, double entranceArea, double throatArea, double exitArea) {
-        Nozzle nozzle = new Nozzle();
-        nozzle.setEntranceArea(entranceArea);
-        nozzle.setThroatArea(throatArea);
-        nozzle.setExitArea(exitArea);
-
-        Propellant basePropellant = new Propellant();
-        double baseAmbPressure = 101325.0; // C: Number found on google for base ambient pressure for solid fuel
-                                           // chambers; can update later
-
-        StateEstimation estimation = new StateEstimation(basePropellant, baseAmbPressure, nozzle);
-
-        return new Prelim(id, nozzle.stateOne, nozzle.stateTwo, nozzle.stateThree, nozzle.stateFour, nozzle.stateFive);
-    }
+    /*
+     * public static Prelim prelimCalc(int id, double entranceArea, double
+     * throatArea, double exitArea) {
+     * Nozzle nozzle = new Nozzle();
+     * nozzle.setEntranceArea(entranceArea);
+     * nozzle.setThroatArea(throatArea);
+     * nozzle.setExitArea(exitArea);
+     * 
+     * Propellant basePropellant = new Propellant();
+     * double baseAmbPressure = 101325.0; // C: Number found on google for base
+     * ambient pressure for solid fuel
+     * // chambers; can update later
+     * 
+     * StateEstimation estimation = new StateEstimation(basePropellant,
+     * baseAmbPressure, nozzle);
+     * 
+     * return new Prelim(id, nozzle.stateOne, nozzle.stateTwo, nozzle.stateThree,
+     * nozzle.stateFour, nozzle.stateFive);
+     * }
+     */
 
     // C: used ? operator to reduce lines of code and if/else statements; checks the
     // data and make sure there is a valid value; prevents crashes

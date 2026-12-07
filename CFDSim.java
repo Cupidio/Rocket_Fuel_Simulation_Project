@@ -130,6 +130,76 @@ public class CFDSim {
                 propellant.getPropellantArea());
     }
 
+    // C: Created a new function to compute the same as reportRow() within the
+    // mainRun program
+    private CFDStateRecord storeRecord(int id, double burnTime, double flowTimeSinceReport) {
+        solver.updatePrimitives();
+        double maxPressure = 0;
+        double minTemperature = Double.MAX_VALUE;
+        double maxTemperature = 0;
+        for (int cell = 0; cell < grid.getTotalCellCount(); cell++) {
+            if (state.isGas(cell)) {
+                double temperature = propellant.temperature(state.pressure[cell], state.density[cell]);
+                maxPressure = Math.max(maxPressure, state.pressure[cell]);
+                minTemperature = Math.min(minTemperature, temperature);
+                maxTemperature = Math.max(maxTemperature, temperature);
+            }
+        }
+
+        double massExhausted = solver.getTotalMassExhausted();
+        double massFlow = (massExhausted - massExhaustedAtLastReport) / flowTimeSinceReport;
+        massExhaustedAtLastReport = massExhausted;
+
+        // p_c = m_dot * c* / A_t [Sutton 3.3]
+        double chamberPressure = massFlow * propellant.getCharacteristicVelocity() / grid.getGridThroatArea();
+        double thrust = nozzle.thrust(massFlow, chamberPressure, propellant, ambientPressure);
+
+        CFDStateRecord record = new CFDStateRecord(id, burnTime, maxPressure, minTemperature, maxTemperature, massFlow,
+                thrust, thrust);
+
+        return record;
+    }
+
+    // C: Class created to reflect the run() function; Had to turn it into a list;
+    // Had to update and turn into public method!
+    public java.util.List<CFDStateRecord> runStoreRecord(int id) {
+
+        java.util.List<CFDStateRecord> records = new java.util.ArrayList<>();
+
+        double flowTime = 0;
+        double burnTime = 0;
+        double nextReportTime = 0;
+        double flowTimeSinceReport = 0;
+
+        while (state.getDepletion() < BURNOUT_DEPLETION) {
+            double acceleration = flowTime < STARTUP_DURATION ? 1.0 : timeAcceleration;
+            double timeStep = solver.step(acceleration);
+            if (!(timeStep > 0)) {
+                throw new IllegalStateException("The solver diverged");
+            }
+            flowTime += timeStep;
+            burnTime += acceleration * timeStep;
+            flowTimeSinceReport += timeStep;
+            if (solver.getBurnArea() > 0) {
+                propellant.setPropellantArea(solver.getBurnArea());
+            }
+
+            if (burnTime >= nextReportTime) {
+                records.add(storeRecord(id, burnTime, flowTimeSinceReport));
+                flowTimeSinceReport = 0;
+                while (nextReportTime <= burnTime) {
+                    nextReportTime += reportInterval;
+                }
+            }
+        }
+
+        if (flowTimeSinceReport > 0) {
+            records.add(storeRecord(id, burnTime, flowTimeSinceReport));
+        }
+
+        return records;
+    }
+
     private void saveSnapshots(int percent, double burnTime) throws IOException {
         solver.updatePrimitives();
         double[] pressureKPa = new double[grid.getTotalCellCount()];

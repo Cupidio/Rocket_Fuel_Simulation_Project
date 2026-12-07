@@ -23,6 +23,12 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
+//C: Added to create the images for the simulation results
+import java.nio.file.Files;
+import java.nio.file.Path;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+
 public class GUI_Test_JavaFX extends Application {
 
     private Stage stage;
@@ -86,10 +92,6 @@ public class GUI_Test_JavaFX extends Application {
         Label heading = new Label("Enter Simulation Parameters");
         heading.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
 
-        // C: Removed the ID functionality
-        // TextField idField = field("Simulation ID (whole number, next unused: " +
-        // nextSimId() + ")");
-        // Nozzle and ambient conditions (example values work together as one set)
         TextField entranceField = field("Nozzle Entrance Area (m^2, e.g., 0.15)");
         TextField throatField = field("Nozzle Throat Area (m^2, e.g., 0.05)");
         TextField exitField = field("Nozzle Exit Area (m^2, e.g., 0.2115)");
@@ -160,15 +162,6 @@ public class GUI_Test_JavaFX extends Application {
                 Prelim prelim = new Prelim(id, propellant, nozzle, ambPressure);
                 db.addPrelim(prelim);
 
-                // Clear the ID so the next run needs a new one, and suggest the next free ID
-                /*
-                 * idField.setText("");
-                 * idField.setPromptText("Simulation ID (whole number, next unused: " +
-                 * nextSimId() + ")");
-                 */
-
-                // Final (CFD) results are added by the CFD section once it's built
-
                 StateEstimation est = prelim.getEstimation();
                 ThrustData performance = est.getPerformanceData();
                 statusLabel.setStyle("-fx-text-fill: darkgreen;");
@@ -176,6 +169,8 @@ public class GUI_Test_JavaFX extends Application {
                         "Case #%d added to the database: %s | Chamber pressure %,.0f Pa | Thrust %,.0f N | Isp %.1f s",
                         id, est.getRegime(), est.getChamberPressure(), performance.getThrustForce(),
                         performance.getIsp()));
+
+                simCFDInput(id, nozzle, propellant, est, performance);
 
                 // C: E was already used Et was used instead/ used google&gemini to find a way
                 // to display error messages
@@ -197,6 +192,222 @@ public class GUI_Test_JavaFX extends Application {
         scrollPane.setFitToWidth(true);
         rootLayout.setCenter(scrollPane);
         // ===== AI-assisted (Claude) END =====
+    }
+
+    // C: Added a field for CFD Inputs
+    private void simCFDInput(int id, Nozzle nozz, Propellant prop, StateEstimation est, ThrustData performance) {
+
+        // C: Got examples of the suggested values form google/gemini
+        Label heading = new Label("Enter CFD Parameters");
+        heading.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
+
+        // C: Inputs for calculating the CFD
+        TextField caseRadius = field("Case Radius ");
+        TextField coreRadius = field("Core Radius ");
+        TextField propellantSegLength = field("Propellant Segment Length ");
+        TextField propellantSegSeparationDist = field("Propellant Segment Seperation Distance ");
+        TextField headEndSeparation = field("Head End Seperation ");
+        TextField aftEndSeparation = field("Aft End Seperation ");
+        TextField numberOfPropellantSegments = field("Number of Propellant Segments ");
+
+        GridPane form = new GridPane();
+        form.setHgap(10);
+        form.setVgap(8);
+        // C: Took from the functionality in startSim()
+        addRow(form, 0, "Case Radius", caseRadius);
+        addRow(form, 1, "Core Radius", coreRadius);
+        addRow(form, 2, "Propellant Segment Length", propellantSegLength);
+        addRow(form, 3, "Propellant Segment Seperation Distance", propellantSegSeparationDist);
+        addRow(form, 4, "Head End Seperation", headEndSeparation);
+        addRow(form, 5, "Aft End Seperation", aftEndSeparation);
+        addRow(form, 6, "Number of Propellant Segments", numberOfPropellantSegments);
+
+        Button enterValueButton = new Button("Confirm Values");
+        Label statusLabel = new Label();
+        statusLabel.setWrapText(true);
+
+        // C: To avoid the glitch when calculating, used a try statement
+        enterValueButton.setOnAction(e -> {
+            try {
+
+                double caseRad = readNumber(caseRadius, "Case Radius");
+                double coreRad = readNumber(coreRadius, "Core Radius");
+                double segmentL = readNumber(propellantSegLength, "Propellant Segment Length");
+                double segmentSep = readNumber(propellantSegSeparationDist, "Propellant Segment Seperation Distance");
+                double headSep = readNumber(headEndSeparation, "Head End Seperation");
+                double aftEndSep = readNumber(aftEndSeparation, "Aft End Seperation");
+                // C: Case wrapping into an integer
+                int numberOfPropSeg = (int) readNumber(numberOfPropellantSegments, "Number of Propellant Segments");
+
+                MotorGeometry geoCalculations = new MotorGeometry(caseRad, coreRad, segmentL, segmentSep, headSep,
+                        aftEndSep, numberOfPropSeg);
+
+                double altitude = 0; // [m]
+                double axialCellSize = 0.002; // [m]
+                double radialCellSize = 0.001; // [m]
+                double reportInterval = 0.1; // [sec.]
+                double timeAcceleration = 25;
+
+                CFDSim cfd_results = new CFDSim(prop, nozz, geoCalculations, altitude, axialCellSize, radialCellSize,
+                        reportInterval, timeAcceleration);
+
+                // C: Adds the records into the program
+                List<CFDStateRecord> records = cfd_results.runStoreRecord(id);
+                for (CFDStateRecord rec : records) {
+                    db.addCFD(rec);
+                }
+
+                // C: Going to the last slide to display the results
+                reviewCompleteSim(id, est, performance);
+
+                // C: E was already used Et was used instead/ used google&gemini to find a way
+                // to display error messages
+            } catch (Exception et) {
+                statusLabel.setStyle("-fx-text-fill: firebrick;");
+                // C: Gemini gave this exampel of getting error emssage exception handling
+                String msg = (et.getMessage() != null && !et.getMessage().isBlank()) ? et.getMessage() : et.toString();
+                statusLabel.setText("Simulation error: " + msg);
+            }
+        });
+
+        VBox simBox = new VBox(10, heading, form, enterValueButton, statusLabel);
+        simBox.setAlignment(Pos.CENTER);
+        simBox.setPadding(new Insets(10));
+
+        // Scroll pane in case the window is too small for all the fields
+        ScrollPane scrollPane = new ScrollPane(simBox);
+        scrollPane.setFitToWidth(true);
+        rootLayout.setCenter(scrollPane);
+    }
+
+    // C: Stage the results from this test case ID
+    // C: Stage the results from this test case ID + CFD images below
+    private void reviewCompleteSim(int id, StateEstimation est, ThrustData performance) {
+        Label heading = new Label("View Simulation Results of Case ID#" + id);
+        heading.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
+
+        Label summaryLabel = new Label(String.format(Locale.US,
+                "Case #%d added to the database: %s | Chamber pressure %,.0f Pa | Thrust %,.0f N | Isp %.1f s",
+                id, est.getRegime(), est.getChamberPressure(), performance.getThrustForce(),
+                performance.getIsp()));
+        summaryLabel.setWrapText(true);
+        summaryLabel.setStyle("-fx-text-fill: darkgreen;");
+
+        VBox resultsBox = new VBox(8);
+        resultsBox.setPadding(new Insets(10));
+        resultsBox.setStyle("-fx-background-color: white; -fx-background-radius: 6;");
+
+        Label prelimTitle = new Label("=== PRELIM RESULTS ===");
+        prelimTitle.setStyle("-fx-font-weight: bold;");
+        resultsBox.getChildren().add(prelimTitle);
+
+        Prelim matchingPrelim = null;
+        for (Prelim p : db.getPrelimStates()) {
+            if (p.getId() == id) {
+                matchingPrelim = p;
+                break;
+            }
+        }
+        if (matchingPrelim != null) {
+            resultsBox.getChildren().add(prelimTable(matchingPrelim));
+        } else {
+            resultsBox.getChildren().add(new Label("No Prelim record found for ID #" + id + "."));
+        }
+
+        Label cfdTitle = new Label("=== CFD RESULTS ===");
+        cfdTitle.setStyle("-fx-font-weight: bold; -fx-padding: 6 0 0 0;");
+        resultsBox.getChildren().add(cfdTitle);
+
+        // C: Searches for the CFD results by Case ID
+        List<CFDStateRecord> matchingCfd = new ArrayList<>();
+        for (CFDStateRecord c : db.getCFDStates()) {
+            if (c.getId() == id) {
+                matchingCfd.add(c);
+            }
+        }
+
+        // C: If not found
+        if (matchingCfd.isEmpty()) {
+            resultsBox.getChildren().add(new Label("No CFD records found for ID #" + id + "."));
+        } else {
+            // C: Iterates thru and finds them then adds them to results
+            for (CFDStateRecord c : matchingCfd) {
+                Label row = new Label(formatCFD(c));
+                row.setStyle("-fx-font-family: 'monospace';");
+                row.setWrapText(true);
+                resultsBox.getChildren().add(row);
+            }
+        }
+
+        // C: Displays the images in a vbox
+        VBox imagesSection = buildCfdImagesSection();
+
+        // C: Leads to where all of the results are
+        Button allResultsButton = new Button("View All Results");
+        allResultsButton.setOnAction(e -> showResults());
+
+        // C: Leads back to the menu
+        Button backButton = new Button("Back to Menu");
+        backButton.setOnAction(e -> showMenu());
+
+        // C: Creates a navigation bar to the buttons, since the page is long from the
+        // generated images
+        HBox navBar = new HBox(10, allResultsButton, backButton);
+        navBar.setAlignment(Pos.CENTER);
+
+        VBox pageBox = new VBox(12, heading, summaryLabel, resultsBox, imagesSection, navBar);
+        pageBox.setAlignment(Pos.TOP_CENTER);
+        pageBox.setPadding(new Insets(10));
+
+        ScrollPane scrollPane = new ScrollPane(pageBox);
+        scrollPane.setFitToWidth(true);
+        rootLayout.setCenter(scrollPane);
+    }
+
+    // C: Used google to find new functions to show the imgs of the the different
+    // percentage levels of the CFD snapshots
+    private VBox buildCfdImagesSection() {
+        VBox imagesBox = new VBox(10);
+        imagesBox.setPadding(new Insets(10));
+        imagesBox.setStyle("-fx-background-color: white; -fx-background-radius: 6;");
+
+        Label imgHeading = new Label("=== CFD FIELD SNAPSHOTS ===");
+        imgHeading.setStyle("-fx-font-weight: bold;");
+        imagesBox.getChildren().add(imgHeading);
+
+        int[] percents = { 0, 20, 40, 60, 80, 100 };
+        String[] prefixes = { "pressure", "temperature" };
+        int loadedCount = 0;
+
+        for (int pct : percents) {
+            for (String prefix : prefixes) {
+                String fileName = String.format(Locale.US, "%s_%03d.png", prefix, pct);
+                Path path = Path.of(fileName);
+                if (Files.exists(path)) {
+                    Image fxImage = new Image(path.toUri().toString());
+                    if (!fxImage.isError()) {
+                        ImageView view = new ImageView(fxImage);
+                        view.setPreserveRatio(true);
+                        view.setFitWidth(640);
+
+                        Label cap = new Label(fileName);
+                        cap.setStyle("-fx-font-size: 12px; -fx-text-fill: #334155;");
+
+                        VBox card = new VBox(4, cap, view);
+                        card.setAlignment(Pos.CENTER);
+                        imagesBox.getChildren().add(card);
+                        loadedCount++;
+                    }
+                }
+            }
+        }
+
+        if (loadedCount == 0) {
+            imagesBox.getChildren()
+                    .add(new Label("No CFD snapshot PNGs found!"));
+        }
+
+        return imagesBox;
     }
 
     // Text field with example text shown when empty
@@ -231,8 +442,8 @@ public class GUI_Test_JavaFX extends Application {
         for (Prelim p : db.getPrelimStates()) {
             max = Math.max(max, p.getId());
         }
-        for (Final f : db.getFinalStates()) {
-            max = Math.max(max, f.getId());
+        for (CFDStateRecord c : db.getCFDStates()) {
+            max = Math.max(max, c.getId());
         }
         return max + 1;
     }
@@ -242,10 +453,10 @@ public class GUI_Test_JavaFX extends Application {
         heading.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
 
         // C: Gives the choice option functionality/ allowing you to choose between the
-        // grouping by id or prelim and final
+        // grouping by id or prelim and CFD
         Label viewLabel = new Label("Display View:");
         ChoiceBox<String> viewSelector = new ChoiceBox<>();
-        viewSelector.getItems().addAll("Grouped by ID", "Separated by Group (Prelim / Final)");
+        viewSelector.getItems().addAll("Grouped by ID", "Separated by Group (Prelim / CFD)");
         viewSelector.setValue("Grouped by ID");
 
         HBox selectorBar = new HBox(10, viewLabel, viewSelector);
@@ -279,7 +490,7 @@ public class GUI_Test_JavaFX extends Application {
         // contain the groups in individual boxes
         container.getChildren().clear();
 
-        if (db.getPrelimStates().isEmpty() && db.getFinalStates().isEmpty()) {
+        if (db.getPrelimStates().isEmpty() && db.getCFDStates().isEmpty()) {
             container.getChildren().add(new Label("No previous simulation records found."));
             return;
         }
@@ -289,8 +500,8 @@ public class GUI_Test_JavaFX extends Application {
             for (Prelim p : db.getPrelimStates()) {
                 allIds.add(p.getId());
             }
-            for (Final f : db.getFinalStates()) {
-                allIds.add(f.getId());
+            for (CFDStateRecord c : db.getCFDStates()) {
+                allIds.add(c.getId());
             }
 
             for (int id : allIds) {
@@ -312,17 +523,6 @@ public class GUI_Test_JavaFX extends Application {
                 }
                 if (!foundPrelim) {
                     idGroup.getChildren().add(new Label("  Prelim: None"));
-                }
-
-                boolean foundFinal = false;
-                for (Final f : db.getFinalStates()) {
-                    if (f.getId() == id) {
-                        idGroup.getChildren().add(new Label("  Final:  " + formatFinal(f)));
-                        foundFinal = true;
-                    }
-                }
-                if (!foundFinal) {
-                    idGroup.getChildren().add(new Label("  Final:  None"));
                 }
 
                 boolean foundCFD = false;
@@ -349,18 +549,6 @@ public class GUI_Test_JavaFX extends Application {
                 for (Prelim p : db.getPrelimStates()) {
                     container.getChildren().add(new Label("Simulation ID: " + p.getId())); // AI-assisted (Claude)
                     container.getChildren().add(prelimTable(p)); // AI-assisted (Claude)
-                }
-            }
-
-            Label finalHeader = new Label("=== FINAL ===");
-            finalHeader.setStyle("-fx-font-weight: bold; -fx-padding: 8 0 0 0;");
-            container.getChildren().add(finalHeader);
-
-            if (db.getFinalStates().isEmpty()) {
-                container.getChildren().add(new Label("No Final records."));
-            } else {
-                for (Final f : db.getFinalStates()) {
-                    container.getChildren().add(new Label(formatFinal(f)));
                 }
             }
 
@@ -405,11 +593,7 @@ public class GUI_Test_JavaFX extends Application {
     }
     // ===== AI-assisted (Claude) END =====
 
-    private String formatFinal(Final f) {
-        return String.format(
-                "ID: %d | S1: %.2f | S2: %.2f | S3: %.2f | S4: %.2f | S5: %.2f",
-                f.getId(), f.getStateOne(), f.getStateTwo(), f.getStateThree(), f.getStateFour(), f.getStateFive());
-    }
+    // C: REMOVED FINAL ENTIRELY
 
     private String formatCFD(CFDStateRecord c) {
         return String.format(Locale.US,
@@ -421,7 +605,6 @@ public class GUI_Test_JavaFX extends Application {
     // Reads the same CSV format fuelRunSim saves:
     // Prelim rows (one per stage):
     // id,Prelim,stage,area,pressure,totalPressure,temperature,mach,velocity,thrust,massFlow,isp
-    // Final rows: id,Final,state1,...,state5
     private void loadResultsFromCsv(String filename) {
         // One Prelim is saved as several rows, so group its rows by ID first
         Map<Integer, List<String[]>> prelimRows = new LinkedHashMap<>();
@@ -449,18 +632,19 @@ public class GUI_Test_JavaFX extends Application {
                     int id = Integer.parseInt(idStr);
                     String type = parts[1].trim();
 
-                    if ("Prelim".equalsIgnoreCase(type) && parts.length >= 12) {
-                        if (!prelimRows.containsKey(id)) {
-                            prelimRows.put(id, new ArrayList<>());
-                        }
-                        prelimRows.get(id).add(parts);
-                    } else if ("Final".equalsIgnoreCase(type) && parts.length >= 7) {
-                        double s1 = Double.parseDouble(parts[2].trim());
-                        double s2 = Double.parseDouble(parts[3].trim());
-                        double s3 = Double.parseDouble(parts[4].trim());
-                        double s4 = Double.parseDouble(parts[5].trim());
-                        double s5 = Double.parseDouble(parts[6].trim());
-                        db.addFinal(new Final(id, s1, s2, s3, s4, s5));
+                    if ("Prelim".equalsIgnoreCase(type) && parts.length >= 9) {
+                        prelimRows.computeIfAbsent(id, k -> new ArrayList<>()).add(parts);
+
+                    } else if ("CFD".equalsIgnoreCase(type) && parts.length >= 7) {
+                        double burnTimeSec = Double.parseDouble(parts[2].trim());
+                        double maxPress = Double.parseDouble(parts[3].trim());
+                        double minTemp = Double.parseDouble(parts[4].trim());
+                        double maxTemp = Double.parseDouble(parts[5].trim());
+                        double netMassFlow = Double.parseDouble(parts[6].trim());
+                        double thurst = Double.parseDouble(parts[7].trim());
+                        double burnArea = Double.parseDouble(parts[8].trim());
+                        db.addCFD(new CFDStateRecord(id, burnTimeSec, maxPress, minTemp, maxTemp, netMassFlow, thurst,
+                                burnArea));
                     }
                 } catch (NumberFormatException rowEx) {
                     System.out.println("Skipping non-numeric or malformed CSV line: " + line);
@@ -485,14 +669,24 @@ public class GUI_Test_JavaFX extends Application {
         FlowState[] states = new FlowState[rows.size()];
         double[] areas = new double[rows.size()];
         List<ThrustData> thrust = new ArrayList<>();
+
         for (int i = 0; i < rows.size(); i++) {
             String[] p = rows.get(i);
+            String stageName = p[2].trim();
             areas[i] = num(p[3]);
-            states[i] = new FlowState(p[2].trim(), num(p[4]), num(p[6]), num(p[7]), num(p[8]), num(p[5]));
-            if (!p[9].trim().isEmpty()) { // empty thrust column = no thrust at this stage
-                thrust.add(new ThrustData(p[2].trim(), num(p[9]), num(p[4]), num(p[10]), num(p[11])));
+            double pressure = num(p[4]);
+            double totalPressure = num(p[5]);
+            double temperature = num(p[6]);
+            double mach = num(p[7]);
+            double velocity = num(p[8]);
+
+            states[i] = new FlowState(stageName, pressure, temperature, mach, velocity, totalPressure);
+
+            if (p.length > 11 && !p[9].trim().isEmpty() && !p[10].trim().isEmpty() && !p[11].trim().isEmpty()) {
+                thrust.add(new ThrustData(stageName, num(p[9]), pressure, num(p[10]), num(p[11])));
             }
         }
+
         return new Prelim(id, states, areas, thrust.toArray(new ThrustData[0]));
     }
 

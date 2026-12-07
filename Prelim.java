@@ -1,15 +1,13 @@
 // (saving / loading / GUI), everything is available through the getters.
 public class Prelim {
 
-    private final int id;
     private final FlowState[] flowStates; // Every stage, in order
     private final double[] stageAreas; // Area of each stage, same order as flowStates
     private final ThrustData[] stageThrust; // Only the stages where thrust makes sense
     private final StateEstimation estimation; // Full simulation, null if built from saved results
 
     // Run a new simulation
-    public Prelim(int id, Propellant propellant, Nozzle nozzle, double ambientPressure) {
-        this.id = id;
+    public Prelim(Propellant propellant, Nozzle nozzle, double ambientPressure) {
         this.estimation = new StateEstimation(propellant, nozzle, ambientPressure);
         estimation.runSimulation();
         this.flowStates = estimation.getFlowStates();
@@ -21,19 +19,14 @@ public class Prelim {
     // so like if we load from saved data its stored here
     // idk if we need it but it might be useful for the GUI to have a unique
     // identifier for each simulation
-    public Prelim(int id, FlowState[] flowStates, double[] stageAreas, ThrustData[] stageThrust) {
+    public Prelim(FlowState[] flowStates, double[] stageAreas, ThrustData[] stageThrust) {
         if (flowStates.length != stageAreas.length) {
             throw new IllegalArgumentException("Need one area for every flow state");
         }
-        this.id = id;
         this.flowStates = flowStates;
         this.stageAreas = stageAreas;
         this.stageThrust = stageThrust;
         this.estimation = null;
-    }
-
-    public int getId() {
-        return id;
     }
 
     // Every stage in order
@@ -71,7 +64,6 @@ public class Prelim {
 
     // Short table of every stage, works for new and loaded simulations
     public void printResults() {
-        System.out.printf("Simulation ID: %d\n", id);
         System.out.printf("%-16s %10s %13s %9s %6s %9s %11s %7s\n",
                 "Stage", "Area m^2", "Pressure Pa", "Temp K", "Mach", "Vel m/s", "Thrust N", "Isp s");
         for (int i = 0; i < flowStates.length; i++) {

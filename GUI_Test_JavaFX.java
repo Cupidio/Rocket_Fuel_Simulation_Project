@@ -1,5 +1,8 @@
+import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.io.FileWriter;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -136,7 +139,7 @@ public class GUI_Test_JavaFX extends Application {
         // C: To avoid the glitch when calculating, used a try statement
         enterValueButton.setOnAction(e -> {
             try {
-                // Check the ID first so a duplicate is caught before anything runs
+
                 int id = nextSimId();// readId(idField);
 
                 double entranceArea = readNumber(entranceField, "Entrance Area");
@@ -161,6 +164,7 @@ public class GUI_Test_JavaFX extends Application {
 
                 Prelim prelim = new Prelim(id, propellant, nozzle, ambPressure);
                 db.addPrelim(prelim);
+                addPrelimToCsv("simResults.csv", prelim);
 
                 StateEstimation est = prelim.getEstimation();
                 ThrustData performance = est.getPerformanceData();
@@ -182,7 +186,6 @@ public class GUI_Test_JavaFX extends Application {
             }
         });
 
-        // ===== AI-assisted (Claude) START: form layout and scroll pane =====
         VBox simBox = new VBox(10, heading, form, enterValueButton, backButton, statusLabel);
         simBox.setAlignment(Pos.CENTER);
         simBox.setPadding(new Insets(10));
@@ -191,7 +194,45 @@ public class GUI_Test_JavaFX extends Application {
         ScrollPane scrollPane = new ScrollPane(simBox);
         scrollPane.setFitToWidth(true);
         rootLayout.setCenter(scrollPane);
-        // ===== AI-assisted (Claude) END =====
+    }
+
+    // C: Created function to save the results into a CSV file for Prelim; copied
+    // from the addCFDToCsv
+    private void addPrelimToCsv(String filename, Prelim prelim) {
+        // C: Had to create lists for the flowstates and math behind the prelim to
+        // ensure the results are properly stored within the CSV file
+        FlowState[] states = prelim.getFlowStates();
+        double[] areas = prelim.getStageAreas();
+        if (states == null || areas == null) {
+            return;
+        }
+
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(filename, true))) {
+            for (int i = 0; i < states.length; i++) {
+                FlowState f = states[i];
+                double area = (i < areas.length) ? areas[i] : 0.0;
+                ThrustData t = prelim.findThrust(f.getStageName());
+
+                String thrustPart = "";
+                if (t != null) {
+                    thrustPart = String.format(Locale.US, "%.4f,%.4f,%.4f",
+                            t.getThrustForce(), t.getMassFlowRate(), t.getIsp());
+                }
+
+                writer.write(String.format(Locale.US, "%d,Prelim,%s,%.6f,%.4f,%.4f,%.4f,%.4f,%.4f,%s%n",
+                        prelim.getId(),
+                        f.getStageName(),
+                        area,
+                        f.getPressure(),
+                        f.getTotalPressure(),
+                        f.getTemperature(),
+                        f.getMachNumber(),
+                        f.getVelocity(),
+                        thrustPart));
+            }
+        } catch (IOException ex) {
+            System.out.println("Could not append Prelim to " + filename + ": " + ex.getMessage());
+        }
     }
 
     // C: Added a field for CFD Inputs
@@ -256,6 +297,7 @@ public class GUI_Test_JavaFX extends Application {
                 for (CFDStateRecord rec : records) {
                     db.addCFD(rec);
                 }
+                addCFDToCsv("simResults.csv", records);
 
                 // C: Going to the last slide to display the results
                 reviewCompleteSim(id, est, performance);
@@ -278,6 +320,30 @@ public class GUI_Test_JavaFX extends Application {
         ScrollPane scrollPane = new ScrollPane(simBox);
         scrollPane.setFitToWidth(true);
         rootLayout.setCenter(scrollPane);
+    }
+
+    // C: Created function to save the results into a CSV file for Prelim
+    private void addCFDToCsv(String filename, List<CFDStateRecord> records) {
+
+        // C: Used BufferedWriter instead of PrintWriter to see errors immediately
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(filename, true))) {
+            for (CFDStateRecord c : records) {
+                writer.write(String.format(Locale.US,
+                        "%d,CFD,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f%n",
+                        c.getId(),
+                        c.getBurnTimeSec(),
+                        c.getMaxPressureKpa(),
+                        c.getMinTempK(),
+                        c.getMaxTempK(),
+                        c.getNetMassFlowKgPerSec(),
+                        c.getThrustN(),
+                        c.getBurnAreaM2()));
+            }
+
+        } catch (IOException ex) {
+            System.out.println("Couldn't add CFD records to " + filename + " because of " + ex.getMessage());
+        }
+
     }
 
     // C: Stage the results from this test case ID
